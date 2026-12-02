@@ -184,6 +184,14 @@ function Start-PcScreen {
     if (Test-PcScreenRunning) { return [pscustomobject]@{ Ok = $false; Message = 'The PC screen is on already.' } }
     if (-not $script:scrcpyPath) { return [pscustomobject]@{ Ok = $false; Message = 'scrcpy.exe was not found.' } }
     if (-not $Monitor) { return [pscustomobject]@{ Ok = $false; Message = 'Pick the screen to use.' } }
+    # one open from another AndroidDC window (or a test) owns the phone's
+    # settings and the file of what to put back: touching either here would
+    # pull its screen from under it, and lose what the phone had
+    $other = @(Get-Process -Name scrcpy -ErrorAction SilentlyContinue |
+        Where-Object { $_.MainWindowTitle -eq $script:pcScreenTitle })
+    if ($other.Count -gt 0) {
+        return [pscustomobject]@{ Ok = $false; Message = 'A PC screen is open already (another AndroidDC window started it): close that one first.' }
+    }
 
     # an earlier run that did not get to put things back: first put them back,
     # so what is kept now is what the phone really had
