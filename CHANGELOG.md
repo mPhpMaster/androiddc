@@ -2,6 +2,29 @@
 
 [← back to the README](README.md)
 
+## 1.9.2
+
+**The PC camera from the tray, and Mirror while it is on**, in both windows; and a fix for commands to the camera that went unread.
+
+### The PC camera from the tray, and Mirror while it is on
+
+The icon by the clock has a **PC camera** menu in both windows: it says whether
+*AndroidDC Camera* is on and with which camera, and has **Use the front camera**, **Use the
+back camera** (starting it, or switching when it is on already), **Mirror**, **Stop PC
+camera** and **Open the camera page** - so the camera can be turned on or switched with the
+window hidden. What happened is said in a notification by the clock. In Nova, opening the
+menu does not build the camera page; using it does.
+
+**Mirror** now works while the camera is on: ticking or clearing it flips the picture from
+the next frame, where before it took effect only at the next start.
+
+### Fixed: commands to the camera that went unread
+
+The camera host's `adb shell` shared the host's input, and `adb shell` forwards what it
+reads to the phone - so now and then it took a line meant for the host: a camera switch, a
+Mirror, even a stop. Measured: two runs in three lost the line after a Mirror. Every adb the
+host starts now has input of its own; five runs in a row got every line.
+
 ## 1.9.1
 
 **Front or back for the PC camera, and switching while it is on.** The one change in this release; both windows gain it.

@@ -114,7 +114,7 @@
             <Button x:Name="MediaVCamStop" Content="Stop PC camera" Margin="0,0,8,6" IsEnabled="False"
                     ToolTip="Turn &quot;AndroidDC Camera&quot; off; apps using it lose the picture"/>
             <CheckBox x:Name="MediaVCamMirror" Content="Mirror" VerticalAlignment="Center" Margin="4,0,0,6"
-                      ToolTip="Flip the picture left to right"/>
+                      ToolTip="Flip the picture left to right; works while the camera is on too"/>
           </WrapPanel>
           <TextBlock x:Name="MediaVCamHint" Style="{StaticResource MutedLine}" Margin="0,6,0,0" TextWrapping="Wrap"
                      Text="Apps list it as &quot;AndroidDC Camera&quot;, 1280x720, 30 fps. Change Camera while it is on to switch between front and back; the app keeps the camera. Windows 11; the first time asks once for administrator rights to register it."/>

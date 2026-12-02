@@ -203,7 +203,19 @@ if (Get-Command Initialize-Tray -ErrorAction SilentlyContinue) {
             return 'Off'
         } `
         -OnOpenFtp { Show-Page -Page 'ftp' } `
-        -OnToggleFtp { Invoke-FtpHeaderToggle }
+        -OnToggleFtp { Invoke-FtpHeaderToggle } `
+        -GetPcCamera {
+            # read without building the camera page: it is built on first use
+            $state = Get-VCamState
+            $device = Get-SelectedDevice
+            $media = Get-Page -Key 'media'
+            @{
+                Ready = (@('windows', 'files') -notcontains $state.Need)
+                Phone = [bool]($device -and $device.State -eq 'device')
+                Mirror = [bool]($media -and $media.Loaded -and $ui.MediaVCamMirror.IsChecked)
+            }
+        } `
+        -OnPcCamera { param($Action) Invoke-PcCameraTray -Action $Action }
     # minimized means into the tray: off the taskbar, still watching for phones
     $script:window.Add_StateChanged({
         if ($script:window.WindowState -eq 'Minimized' -and -not (Test-TrayHidden)) { Hide-TrayWindow }

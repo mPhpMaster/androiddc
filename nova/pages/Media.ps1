@@ -260,6 +260,42 @@ function Stop-PcCamera {
     Update-MediaButtons
 }
 
+function Set-PcCameraMirror {
+    # Mirror ticked or cleared while on: the running camera flips at once
+    if (-not (Test-VCamRunning)) { return }
+    $on = [bool]$ui.MediaVCamMirror.IsChecked
+    if (Set-VCamMirror -On $on) {
+        Write-Log ('AndroidDC Camera: mirror ' + $(if ($on) { 'on.' } else { 'off.' })) $colorInfo
+    }
+}
+
+function Invoke-PcCameraTray {
+    # the tray's PC camera menu (calling it builds this page if it was not
+    # yet); returns the line said by the clock
+    param([string]$Action)
+    switch ($Action) {
+        'open' { Show-Page -Page 'media'; return }
+        'mirror' { $ui.MediaVCamMirror.IsChecked = -not [bool]$ui.MediaVCamMirror.IsChecked; return }
+        'stop' { Stop-PcCamera; return 'Off.' }
+    }
+    $entry = if ($Action -eq 'back') { 'Back' } else { 'Front' }
+    if (Test-VCamRunning) {
+        # on already: the card's change switches the camera (Switch-PcCamera)
+        if ("$($ui.MediaVCamWhich.SelectedItem)" -ne $entry) { $ui.MediaVCamWhich.SelectedItem = $entry }
+    } else {
+        # registering asks in a window of its own: show this one with it
+        if ((Get-VCamState).Need -eq 'register') { Show-TrayWindow; Show-Page -Page 'media' }
+        $script:pcCameraRevert = $true
+        try { $ui.MediaVCamWhich.SelectedItem = $entry } finally { $script:pcCameraRevert = $false }
+        Start-PcCamera
+    }
+    if (Test-VCamRunning) {
+        if ($script:vcamCamera -and $script:vcamCamera.Facing -eq $Action) { return "On, the $Action camera. Pick ""AndroidDC Camera"" in the app." }
+        return "Still on, the $($script:vcamCamera.Facing) camera: the $Action camera did not start (see the log)."
+    }
+    return 'Did not start - the reason is in the log of the window.'
+}
+
 function Switch-PcCamera {
     # Camera changed while on: the phone camera changes, the Windows camera
     # stays on, so the app using it keeps it
@@ -530,6 +566,8 @@ $ui.MediaCameraBrowse.Add_Click({
 $ui.MediaVCamStart.Add_Click({ Start-PcCamera })
 $ui.MediaVCamStop.Add_Click({ Stop-PcCamera })
 $ui.MediaVCamWhich.Add_SelectionChanged({ Switch-PcCamera })
+$ui.MediaVCamMirror.Add_Checked({ Set-PcCameraMirror })
+$ui.MediaVCamMirror.Add_Unchecked({ Set-PcCameraMirror })
 
 $ui.MediaListen.Add_Click({ Start-AudioListen })
 $ui.MediaListenStop.Add_Click({ Stop-AudioListen })

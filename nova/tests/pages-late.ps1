@@ -41,6 +41,25 @@ Say ("  asking for one of its functions builds it   {0}" -f (Mark (
     $null -ne $answer -and (Get-Page -Key 'tools').Loaded)))
 
 Say ''
+Say '== the tray PC camera menu, with the camera page unbuilt =='
+$media = Get-Page -Key 'media'
+Say ("  the camera page is not built   {0}" -f (Mark (-not $media.Loaded)))
+Update-TrayMenu
+Say ("  opening the tray menu leaves it unbuilt: '{0}'   {1}" -f $(if ($script:trayCameraItem) { $script:trayCameraItem.Text } else { 'no item' }),
+    (Mark (-not $media.Loaded)))
+if ($script:trayCameraItem -and $script:trayCameraItem.Available) {
+    Invoke-TrayPcCamera -Action 'mirror'
+    Say ("  Mirror from the tray builds it and ticks Mirror   {0}" -f (Mark ($media.Loaded -and [bool]$ui.MediaVCamMirror.IsChecked)))
+    Update-TrayMenu
+    $ticked = @($script:trayCameraItem.DropDownItems | Where-Object { $_.Text -eq 'Mirror' -and $_.Checked }).Count
+    Say ("  and the menu shows it ticked   {0}" -f (Mark ($ticked -eq 1)))
+    Invoke-TrayPcCamera -Action 'mirror'
+    Say ("  again: cleared   {0}" -f (Mark (-not [bool]$ui.MediaVCamMirror.IsChecked)))
+} else {
+    Say '  no PC camera on this PC (Windows 10, or the files are missing) - skipped'
+}
+
+Say ''
 Say '== reading a page again =='
 Show-Page -Page 'running'
 Wait-Pumped -Milliseconds 200

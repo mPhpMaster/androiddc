@@ -43,7 +43,7 @@ $scriptRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
 # half seconds it stands in for start here
 . (Join-Path $scriptRoot 'shared\Splash.ps1')
 # the release this file is; CHANGELOG.md says what each one changed
-$appVersion = '1.9.1'
+$appVersion = '1.9.2'
 $packageName = 'com.genymobile.gnirehtet'
 $settingsPath = Join-Path $env:APPDATA 'AndroidDC\settings.json'
 $legacySettingsPath = Join-Path $env:APPDATA 'gnirehtet-gui\settings.json'
@@ -2967,7 +2967,7 @@ $toolTip.SetToolTip($btnPcCameraStop, 'Turn "AndroidDC Camera" off; apps using i
 $chkPcCameraMirror = New-Object System.Windows.Forms.CheckBox
 $chkPcCameraMirror.Text = 'Mirror'
 $grpPcCamera.Controls.Add($chkPcCameraMirror)
-$toolTip.SetToolTip($chkPcCameraMirror, 'Flip the picture left to right')
+$toolTip.SetToolTip($chkPcCameraMirror, 'Flip the picture left to right; works while the camera is on too')
 
 $lblPcCameraHint = New-Object System.Windows.Forms.Label
 $lblPcCameraHint.Text = 'Apps list it as "AndroidDC Camera", 1280x720, 30 fps. Change Camera while on to switch front/back. Windows 11; the first time asks once for administrator rights.'
@@ -8015,6 +8015,50 @@ function Stop-PcCamera {
     Update-PcCameraButtons
 }
 
+function Set-PcCameraMirror {
+    # Mirror ticked or cleared while on: the running camera flips at once
+    if (-not (Test-VCamRunning)) { return }
+    if (Set-VCamMirror -On $chkPcCameraMirror.Checked) {
+        Write-Log ('AndroidDC Camera: mirror ' + $(if ($chkPcCameraMirror.Checked) { 'on.' } else { 'off.' })) $colorInfo
+    }
+}
+
+function Get-PcCameraTrayState {
+    # what the tray menu offers: nothing on Windows 10 or without the files
+    $state = Get-VCamState
+    return @{
+        Ready = (@('windows', 'files') -notcontains $state.Need)
+        Phone = [bool](Get-SelectedSerial)
+        Mirror = [bool]$chkPcCameraMirror.Checked
+    }
+}
+
+function Invoke-PcCameraTray {
+    # the tray's PC camera menu; returns the line said by the clock
+    param([string]$Action)
+    switch ($Action) {
+        'open' { $tabs.SelectedTab = $tabCamera; return }
+        'mirror' { $chkPcCameraMirror.Checked = -not $chkPcCameraMirror.Checked; return }
+        'stop' { Stop-PcCamera; return 'Off.' }
+    }
+    $entry = if ($Action -eq 'back') { 'Back' } else { 'Front' }
+    if (Test-VCamRunning) {
+        # on already: the box's change switches the camera (Switch-PcCamera)
+        if ("$($cmbPcCameraWhich.SelectedItem)" -ne $entry) { $cmbPcCameraWhich.SelectedItem = $entry }
+    } else {
+        # registering asks in a window of its own: show this one with it
+        if ((Get-VCamState).Need -eq 'register') { Show-TrayWindow; $tabs.SelectedTab = $tabCamera }
+        $script:pcCameraRevert = $true
+        try { $cmbPcCameraWhich.SelectedItem = $entry } finally { $script:pcCameraRevert = $false }
+        Start-PcCamera
+    }
+    if (Test-VCamRunning) {
+        if ($script:vcamCamera -and $script:vcamCamera.Facing -eq $Action) { return "On, the $Action camera. Pick ""AndroidDC Camera"" in the app." }
+        return "Still on, the $($script:vcamCamera.Facing) camera: the $Action camera did not start (see the log)."
+    }
+    return 'Did not start - the reason is in the log of the window.'
+}
+
 function Switch-PcCamera {
     # Camera changed while on: the phone camera changes, the Windows camera
     # stays on, so the app using it keeps it
@@ -12838,6 +12882,7 @@ $btnCameraStop.Add_Click({ Stop-Camera })
 $btnPcCameraStart.Add_Click({ Start-PcCamera })
 $btnPcCameraStop.Add_Click({ Stop-PcCamera })
 $cmbPcCameraWhich.Add_SelectedIndexChanged({ Switch-PcCamera })
+$chkPcCameraMirror.Add_CheckedChanged({ Set-PcCameraMirror })
 $btnCameraCommand.Add_Click({
     $serial = Get-SelectedSerial
     Write-Log ('scrcpy ' + ((Get-CameraArguments -Serial $serial) -join ' ')) $colorStep
@@ -14754,7 +14799,9 @@ Initialize-Tray -Title 'AndroidDC' -ProjectRoot $scriptRoot -GetHandle { $form.H
         return 'Off'
     } `
     -OnOpenFtp { $tabs.SelectedTab = $tabFtp; Restore-ClassicFtpPage } `
-    -OnToggleFtp { Invoke-ClassicFtpTrayToggle }
+    -OnToggleFtp { Invoke-ClassicFtpTrayToggle } `
+    -GetPcCamera { Get-PcCameraTrayState } `
+    -OnPcCamera { param($Action) Invoke-PcCameraTray -Action $Action }
 Initialize-Backup -Progress { param($Text, $Done, $Total) Set-BackupProgressUi -Text $Text -Done $Done -Total $Total }
 
 try {

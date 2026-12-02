@@ -246,6 +246,26 @@ function Switch-VCam {
     return [pscustomobject]@{ Ok = $false; Message = $result.Message }
 }
 
+function Set-VCamMirror {
+    # flips the picture of the running camera from the next frame; false when
+    # the camera is off (the next start takes the box as it is)
+    param([bool]$On)
+    if (-not (Test-VCamRunning)) { return $false }
+    $word = if ($On) { 'on' } else { 'off' }
+    try { $script:vcamProcess.StandardInput.WriteLine("mirror $word"); $script:vcamProcess.StandardInput.Flush() }
+    catch { return $false }
+    return $true
+}
+
+function Get-VCamSummary {
+    # one line for menus: off, or on and which camera
+    if (-not (Test-VCamRunning)) { return 'off' }
+    $camera = $script:vcamCamera
+    if (-not $camera) { return 'on' }
+    if ($camera.Id) { return "on, camera $($camera.Id)" }
+    return "on, $($camera.Facing)"
+}
+
 function Stop-VCam {
     # asks the host to stop (it removes the camera itself); returns whether one was running
     if (-not $script:vcamProcess) { return $false }

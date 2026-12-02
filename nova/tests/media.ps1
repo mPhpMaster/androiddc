@@ -167,6 +167,14 @@ if ($state.Ready -and $null -ne $first -and $first.State -eq 'device') {
     Say ("  on: Use off, Stop on   {0}" -f (Mark ((Test-VCamRunning) -and -not $ui.MediaVCamStart.IsEnabled -and $ui.MediaVCamStop.IsEnabled)))
     $peek = @(& (Join-Path $state.Folder 'AndroidDC.VCamHost.exe') peek 2>&1 | ForEach-Object { "$_" })
     Say ("  an app sees the phone: {0}   {1}" -f ($peek -join ' '), (Mark ($LASTEXITCODE -eq 0)))
+    $ui.MediaVCamMirror.IsChecked = $true
+    Wait-Pumped -Milliseconds 400
+    Read-VCamLines
+    Say ("  Mirror while on: the host flips at once   {0}" -f (Mark ($script:vcamLines -contains 'MIRROR on')))
+    $ui.MediaVCamMirror.IsChecked = $false
+    Wait-Pumped -Milliseconds 400
+    Read-VCamLines
+    Say ("  and back   {0}" -f (Mark ($script:vcamLines -contains 'MIRROR off')))
     $watch = [Diagnostics.Stopwatch]::StartNew()
     $ui.MediaVCamWhich.SelectedItem = 'Back'
     Say ("  Back while on: switched in {0} ms, still on   {1}" -f $watch.ElapsedMilliseconds, (Mark ((Test-VCamRunning) -and $script:vcamCamera.Facing -eq 'back' -and $script:pcCameraShown -eq 1)))

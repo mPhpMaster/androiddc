@@ -21,7 +21,8 @@ namespace AndroidDC.VCam
         public string Adb, Server, Serial, ServerVersion = "4.1";
         public string CameraId, CameraFacing, CameraSize = "1280x720";
         public int CameraFps = 30;
-        public bool Mirror;
+        // read for every picture, so a "mirror" line takes effect at once
+        public volatile bool Mirror;
 
         private Process shell;
         private string forwardPort;
@@ -70,9 +71,13 @@ namespace AndroidDC.VCam
             if (!string.IsNullOrEmpty(CameraId)) options.Append(" camera_id=").Append(CameraId);
             else if (!string.IsNullOrEmpty(CameraFacing)) options.Append(" camera_facing=").Append(CameraFacing);
 
+            // stdin of its own: "adb shell" forwards what it reads to the phone,
+            // and with this process's stdin it took the lines meant for it
+            // ("switch", "mirror", even "stop")
             var psi = new ProcessStartInfo(Adb)
             {
                 UseShellExecute = false,
+                RedirectStandardInput = true,
                 RedirectStandardOutput = true,
                 RedirectStandardError = true,
                 CreateNoWindow = true,
@@ -234,6 +239,7 @@ namespace AndroidDC.VCam
             var psi = new ProcessStartInfo(Adb)
             {
                 UseShellExecute = false,
+                RedirectStandardInput = true,   // not this process's stdin (see Run)
                 RedirectStandardOutput = true,
                 RedirectStandardError = true,
                 CreateNoWindow = true,
@@ -243,6 +249,7 @@ namespace AndroidDC.VCam
             foreach (var a in args) psi.ArgumentList.Add(a);
             using (var p = Process.Start(psi))
             {
+                p.StandardInput.Close();
                 string output = p.StandardOutput.ReadToEnd();
                 string error = p.StandardError.ReadToEnd();
                 p.WaitForExit();

@@ -4,7 +4,8 @@
 //   run          turn the camera on; it stays on until this process ends,
 //                a line "stop" arrives on stdin, or the stop event is set;
 //                a line "switch front|back|id N [WxH|auto]" changes the
-//                phone camera while the Windows camera stays on
+//                phone camera while the Windows camera stays on, and
+//                "mirror on|off" flips the picture from the next frame
 //   selftest     turn it on, read frames back the way a camera app does,
 //                check the test pattern, the frame rate and the shared picture
 //
@@ -196,8 +197,17 @@ namespace AndroidDC.VCam
                                 while ((line = Console.ReadLine()) != null)
                                 {
                                     // Windows PowerShell starts what it writes with a BOM
-                                    line = line.Trim().TrimStart('﻿').Trim();
+                                    line = line.Trim().TrimStart('\uFEFF').Trim();
                                     if (line.Equals("stop", StringComparison.OrdinalIgnoreCase)) break;
+                                    if (line.StartsWith("mirror", StringComparison.OrdinalIgnoreCase))
+                                    {
+                                        // "mirror on|off": the next picture is flipped, or not
+                                        bool on = line.EndsWith("on", StringComparison.OrdinalIgnoreCase);
+                                        Feeder f = current;
+                                        if (f != null) f.Mirror = on;
+                                        Say("MIRROR " + (on ? "on" : "off"));
+                                        continue;
+                                    }
                                     if (line.StartsWith("switch", StringComparison.OrdinalIgnoreCase))
                                     {
                                         try { Switch(line, stop, ref feeding); }

@@ -43,6 +43,9 @@ $script:trayFtpItem = $null
 $script:trayGetFtpState = $null
 $script:trayOnOpenFtp = $null
 $script:trayOnToggleFtp = $null
+$script:trayCameraItem = $null
+$script:trayGetPcCamera = $null
+$script:trayOnPcCamera = $null
 
 # where a person who likes the tool can give something back. One place, so
 # the tray menu and the windows cannot end up with two different addresses.
@@ -63,7 +66,12 @@ function Initialize-Tray {
     # opens the page where the rules are set.
     param([string]$Title, [string]$ProjectRoot, [scriptblock]$GetHandle, [scriptblock]$OnExit,
         [scriptblock]$OnOpenRules, [scriptblock]$GetFtpState, [scriptblock]$OnOpenFtp,
-        [scriptblock]$OnToggleFtp)
+        [scriptblock]$OnToggleFtp,
+        # the phone camera as a PC camera: GetPcCamera returns Ready (the
+        # camera can be offered here), Phone (a phone to use) and Mirror;
+        # OnPcCamera takes 'front', 'back', 'mirror', 'stop' or 'open' and
+        # returns a line to show, or nothing
+        [scriptblock]$GetPcCamera, [scriptblock]$OnPcCamera)
 
     $script:trayTitle = $Title
     $script:trayGetHandle = $GetHandle
@@ -72,6 +80,8 @@ function Initialize-Tray {
     $script:trayGetFtpState = $GetFtpState
     $script:trayOnOpenFtp = $OnOpenFtp
     $script:trayOnToggleFtp = $OnToggleFtp
+    $script:trayGetPcCamera = $GetPcCamera
+    $script:trayOnPcCamera = $OnPcCamera
     try {
         $icon = New-Object System.Windows.Forms.NotifyIcon
         $file = if ($ProjectRoot) { Join-Path $ProjectRoot 'assets\androiddc.ico' } else { '' }
@@ -87,6 +97,10 @@ function Initialize-Tray {
         if ($script:trayGetFtpState) {
             $script:trayFtpItem = New-Object System.Windows.Forms.ToolStripMenuItem('FTP')
             $null = $menu.Items.Add($script:trayFtpItem)
+        }
+        if ($script:trayGetPcCamera -and $script:trayOnPcCamera) {
+            $script:trayCameraItem = New-Object System.Windows.Forms.ToolStripMenuItem('PC camera')
+            $null = $menu.Items.Add($script:trayCameraItem)
         }
         $null = $menu.Items.Add((New-Object System.Windows.Forms.ToolStripSeparator))
         $script:trayShowItem = $menu.Items.Add('Show the window')
@@ -132,6 +146,7 @@ function Update-TrayMenu {
     if ($script:trayShowItem) { $script:trayShowItem.Visible = $script:trayHidden }
     if ($script:trayHideItem) { $script:trayHideItem.Visible = -not $script:trayHidden }
     Update-TrayFtpMenu
+    Update-TrayCameraMenu
     $rulesItem = $script:trayRulesItem
     if (-not $rulesItem) { return }
     if (-not (Get-Command Get-AutomationOverview -ErrorAction SilentlyContinue)) { $rulesItem.Visible = $false; return }
@@ -167,6 +182,48 @@ function Update-TrayFtpMenu {
     $toggle = $script:trayFtpItem.DropDownItems.Add($(if ($state -eq 'Running') { 'Stop server ...' } else { 'Start server ...' }))
     $toggle.Enabled = $state -ne 'No phone'
     $toggle.Add_Click({ Invoke-TrayFtpToggle })
+}
+
+function Update-TrayCameraMenu {
+    # AndroidDC Camera from the tray: on with the front or the back camera
+    # (a switch when it is on already), Mirror, off, or the page itself
+    $item = $script:trayCameraItem
+    if (-not $item) { return }
+    $state = try { & $script:trayGetPcCamera } catch { $null }
+    if (-not $state -or -not $state.Ready) { $item.Visible = $false; return }
+    $item.Visible = $true
+    $running = Test-VCamRunning
+    $item.Text = 'PC camera: ' + (Get-VCamSummary)
+    $item.DropDownItems.Clear()
+    $now = if ($running -and $script:vcamCamera) { "$($script:vcamCamera.Facing)" } else { '' }
+    foreach ($pair in @(@('front', 'Use the front camera'), @('back', 'Use the back camera'))) {
+        $entry = New-Object System.Windows.Forms.ToolStripMenuItem($pair[1])
+        $entry.Tag = $pair[0]
+        $entry.Checked = ($now -eq $pair[0])
+        $entry.Enabled = [bool]$state.Phone
+        $entry.Add_Click({ param($sender) Invoke-TrayPcCamera -Action $sender.Tag })
+        $null = $item.DropDownItems.Add($entry)
+    }
+    $mirror = New-Object System.Windows.Forms.ToolStripMenuItem('Mirror')
+    $mirror.Checked = [bool]$state.Mirror
+    $mirror.Add_Click({ Invoke-TrayPcCamera -Action 'mirror' })
+    $null = $item.DropDownItems.Add($mirror)
+    $stop = New-Object System.Windows.Forms.ToolStripMenuItem('Stop PC camera')
+    $stop.Enabled = $running
+    $stop.Add_Click({ Invoke-TrayPcCamera -Action 'stop' })
+    $null = $item.DropDownItems.Add($stop)
+    $null = $item.DropDownItems.Add((New-Object System.Windows.Forms.ToolStripSeparator))
+    $open = New-Object System.Windows.Forms.ToolStripMenuItem('Open the camera page')
+    $open.Add_Click({ Show-TrayWindow; Invoke-TrayPcCamera -Action 'open' })
+    $null = $item.DropDownItems.Add($open)
+}
+
+function Invoke-TrayPcCamera {
+    param([string]$Action)
+    if (-not $script:trayOnPcCamera) { return }
+    $line = try { & $script:trayOnPcCamera $Action | Select-Object -Last 1 } catch { 'PC camera: ' + $_.Exception.Message }
+    # said by the clock, since the window may be hidden
+    if ($line -and @('front', 'back', 'stop') -contains $Action) { $null = Show-TrayBalloon -Title 'AndroidDC Camera' -Text "$line" }
 }
 
 function Open-TrayFtp {
