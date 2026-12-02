@@ -60,10 +60,36 @@ list the rules you have set.
 Several devices can be connected at once; most actions apply to everything selected in the
 device list. Every list also carries its own actions on the right mouse button.
 
+## Install in one line
+
+PowerShell:
+
+```powershell
+irm https://raw.githubusercontent.com/mPhpMaster/androiddc/main/install.ps1 | iex
+```
+
+bash (Git Bash, WSL) or cmd:
+
+```bash
+powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "irm https://raw.githubusercontent.com/mPhpMaster/androiddc/main/install.ps1 | iex"
+```
+
+It downloads the latest release into `%LOCALAPPDATA%\Programs\AndroidDC`, fetches scrcpy and
+gnirehtet from their own releases (checked against SHA256), adds AndroidDC and AndroidDC Nova
+to the Start menu and opens Nova. No administrator rights; run the same line again to update.
+[`install.ps1`](install.ps1) is short - read it first if you like. Another folder:
+
+```powershell
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/mPhpMaster/androiddc/main/install.ps1))) -Destination D:\AndroidDC
+```
+
+`-NoStartMenu`, `-NoStart`, `-Classic` (open the classic window instead) and `-Version v1.10.0`
+work the same way.
+
 ## Getting started
 
 1. Turn on **USB debugging** on the phone and plug it in (or pair it over Wi-Fi).
-2. Clone this repository.
+2. Install with the line above - or clone this repository, and then:
 3. Run **`get-upstream.ps1`** once. It downloads scrcpy and gnirehtet from their official
    GitHub releases, checks each archive against SHA256 and unpacks it here. The binaries are
    deliberately not committed — they belong to their own projects.
@@ -108,6 +134,7 @@ copy. See [Phone FTP](docs/user-guide.md#phone-ftp-and-filesystem-access).
 | `start-menu-remove.vbs` | Takes them out of the Start menu again |
 | `nova/` | The Nova window: WPF in PowerShell, one file per page, its theme, fonts and tests |
 | `shared/` | What both windows load: starting with Windows and the rules per phone |
+| `install.ps1` | The one-line install: the latest release into a folder, scrcpy and gnirehtet, the Start menu |
 | `get-upstream.ps1` | Downloads and verifies scrcpy and gnirehtet |
 | `get-upstream.bat` | Double-click wrapper for the above |
 | `gnirehtet-share.ps1` | Reverse tethering from the command line, without the window |

@@ -2,7 +2,26 @@
 
 [← back to the README](README.md)
 
-## Unreleased
+## 1.10.0
+
+**The phone as a PC screen**, in both windows, and **AndroidDC installed in one line**.
+
+### Install in one line
+
+The README has a one-line install, for PowerShell
+(`irm https://raw.githubusercontent.com/mPhpMaster/androiddc/main/install.ps1 | iex`) and for
+bash or cmd (the same through `powershell.exe -Command`). `install.ps1` takes the latest
+release from GitHub, puts it into `%LOCALAPPDATA%\Programs\AndroidDC` (or `-Destination`),
+fetches scrcpy and gnirehtet with `get-upstream.ps1 -OnlyMissing`, adds both windows to the
+Start menu and opens Nova. No administrator rights; the same line again updates the folder,
+keeping scrcpy, gnirehtet and anything else that is there. Measured: 1.2 MB and 30 s for a
+fresh folder, every tool in place, and the installed copy's own window test passing.
+
+### Fixed: a second PC screen pulled the first from under it
+
+Starting the PC screen while one was open in another AndroidDC window put the phone's
+settings back under the running one and lost what the phone had, so closing the first left
+the phone locked in landscape. Now it says one is open already, and touches nothing.
 
 ### The phone as a PC screen
 

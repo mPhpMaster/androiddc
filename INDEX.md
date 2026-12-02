@@ -1,6 +1,6 @@
 # AndroidDC - file index
 
-36 files at the top level, plus docs\, assets\, tests\, nova\ and shared\. `backups\` is deliberately left out of this index and is
+37 files at the top level, plus docs\, assets\, tests\, nova\ and shared\. `backups\` is deliberately left out of this index and is
 ignored by git (see `.gitignore`).
 
 The upstream half of this folder (scrcpy 4.1 and gnirehtet 2.5.1) can be fetched
@@ -28,6 +28,7 @@ and the rules per phone, shared by both windows, in `automation.json` next to it
 | `LICENSE` | 12 KB | 2026-09-10 | Apache License 2.0 for AndroidDC itself. |
 | `gnirehtet-share.ps1` | 13 KB, 418 lines | 2026-09-11 | The command-line reverse-tethering script. Parameters: `-Serial -Dns -Port -Routes -All -Reinstall -StopOnly -ListDevices -DisableWifi -PauseOnError`. |
 | `gnirehtet-share.bat` | 118 B | 2026-09-07 | Launcher for the script above, adds `-PauseOnError` and forwards your arguments. |
+| `install.ps1` | 6.9 KB, 152 lines | 2026-12-02 | The one-line install from the README (`irm` piped to `iex`): asks GitHub for the latest release (or `-Version`), downloads its source archive, puts its files into `%LOCALAPPDATA%\Programs\AndroidDC` (or `-Destination` / `ANDROIDDC_DIR`) keeping anything else there, runs `get-upstream.ps1 -OnlyMissing`, adds the Start menu entries (`-NoStartMenu`) and opens Nova (`-NoStart`, `-Classic`). Run again, it updates. |
 | `get-upstream.ps1` | 17 KB | 2026-09-11 | Downloads the two upstream packages below from the official GitHub releases, checks each archive against SHA256, unpacks it here and never touches the files above. `-OnlyMissing` fetches only what is absent - that is what the GUI runs when it finds a tool missing at startup. Also `-ScrcpyVersion` / `-GnirehtetVersion` / `-Destination` / `-Force` / `-SkipScrcpy` / `-SkipGnirehtet` / `-KeepArchives` / `-CacheFolder`. |
 | `get-upstream.bat` | 97 B | 2026-09-09 | Double-click launcher for the script above; passes any arguments straight through. |
 | `.github\` | 6 files | 2026-10-11 | CI. `workflows\check.yml` runs on every push and pull request: every `.ps1` parses, no variable is read before it is assigned (`audit-variables.ps1`), every control reaches the screen, every button has a handler and no control's name is reused (`audit-wiring.ps1`), both launchers point at a file that exists, `start-menu.vbs` makes shortcuts to both and `start-menu-remove.vbs` removes the same two, Nova's own audit passes (`nova\tests\audit.ps1`), and no absolute developer path appears in a shipped file. `update-index.py` rewrites the numbers in this index. |
@@ -81,16 +82,17 @@ and the rules per phone, shared by both windows, in `automation.json` next to it
 957e46b8615f7af5  adb.exe
 120bef587119c6cb  AdbWinApi.dll
 6ca69a2ca0e31309  AdbWinUsbApi.dll
-b3b4406c413422f9  androiddc.ps1
+8453c53180f5f909  androiddc.ps1
 574f70700b74dec2  androiddc.vbs
 95c311cc87896c05  androiddc-nova.vbs
 7179de2b132e78eb  avcodec-62.dll
 7232316acce00371  avformat-62.dll
 3d6170dd68549c6f  avutil-60.dll
-69e985c8f6424dbf  CHANGELOG.md
+89e9a18e281d02fd  CHANGELOG.md
 e394873cd3e2cc3a  disconnected.png
 b5e5354ae222bd71  get-upstream.bat
 63f3fa6196d817aa  get-upstream.ps1
+48c1fa39e806da0a  install.ps1
 d6f5fa61274fae5a  gnirehtet-run.cmd
 88b3267ed8e61378  gnirehtet-share.bat
 4edefc4b07b79745  gnirehtet-share.ps1
@@ -100,7 +102,7 @@ d5daefbb48143fbc  gnirehtet.exe
 9f125960b915c243  LICENSE
 01c12035bf35af37  LICENSE.txt
 843758795a84d0d0  open_a_terminal_here.bat
-ded16b983c006533  README.md
+be3f4b84e18dfeff  README.md
 3ccda94c161f18ce  scrcpy-noconsole.vbs
 deacb991ed250971  scrcpy-server
 575ca1284345c7b3  scrcpy.exe
