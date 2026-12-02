@@ -290,8 +290,9 @@ function Invoke-PcCameraTray {
         Start-PcCamera
     }
     if (Test-VCamRunning) {
-        if ($script:vcamCamera -and $script:vcamCamera.Facing -eq $Action) { return "On, the $Action camera. Pick ""AndroidDC Camera"" in the app." }
-        return "Still on, the $($script:vcamCamera.Facing) camera: the $Action camera did not start (see the log)."
+        $camera = Get-VCamCamera
+        if ($camera -and $camera.Facing -eq $Action) { return "On, the $Action camera. Pick ""AndroidDC Camera"" in the app." }
+        return "Still on, the $($camera.Facing) camera: the $Action camera did not start (see the log)."
     }
     return 'Did not start - the reason is in the log of the window.'
 }

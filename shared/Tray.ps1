@@ -195,7 +195,8 @@ function Update-TrayCameraMenu {
     $running = Test-VCamRunning
     $item.Text = 'PC camera: ' + (Get-VCamSummary)
     $item.DropDownItems.Clear()
-    $now = if ($running -and $script:vcamCamera) { "$($script:vcamCamera.Facing)" } else { '' }
+    $camera = Get-VCamCamera
+    $now = if ($camera) { "$($camera.Facing)" } else { '' }
     foreach ($pair in @(@('front', 'Use the front camera'), @('back', 'Use the back camera'))) {
         $entry = New-Object System.Windows.Forms.ToolStripMenuItem($pair[1])
         $entry.Tag = $pair[0]

@@ -257,6 +257,12 @@ function Set-VCamMirror {
     return $true
 }
 
+function Get-VCamCamera {
+    # the camera the host feeds now (Id, Facing, Size), or nothing when off
+    if (-not (Test-VCamRunning)) { return $null }
+    return $script:vcamCamera
+}
+
 function Get-VCamSummary {
     # one line for menus: off, or on and which camera
     if (-not (Test-VCamRunning)) { return 'off' }
