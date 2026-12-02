@@ -218,7 +218,7 @@ Say ("  remembered: max size, codec, no audio, start app, time limit, capture, e
         "$($ui.MirroringCaptureOrientation.SelectedItem)" -eq '@270' -and $ui.MirroringExtraArgs.Text -eq '--no-mipmaps')))
 $saved = Get-Content -LiteralPath $script:settingsPath -Raw | ConvertFrom-Json
 $keys = @($saved.PSObject.Properties.Name | Where-Object { $_ -like 'Mirroring.*' })
-Say ("  {0} Mirroring.* keys in the file   {1}" -f $keys.Count, (Mark ($keys.Count -eq 32)))
+Say ("  {0} Mirroring.* keys in the file   {1}" -f $keys.Count, (Mark ($keys.Count -eq 35)))   # 32, and the PC screen's monitor, interface size and app
 Reset-MirroringTestControls
 
 Say ''

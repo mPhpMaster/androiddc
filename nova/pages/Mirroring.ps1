@@ -383,6 +383,114 @@ function Close-Scrcpy {
     Write-Log "Closed $closed scrcpy window(s)." $colorInfo
 }
 
+# ---------------------------------------------------------- as a PC screen ----
+
+$script:pcScreenSizes = [ordered]@{ 'Small' = 160; 'Medium' = 240; 'Large' = 320 }
+$script:pcScreenMonitors = @()
+$script:pcScreenTimer = $null
+$script:pcScreenWanted = ''      # the monitor a setting asked for, until the list exists
+
+function Update-PcScreenMonitors {
+    # this PC's monitors; the one picked stays picked when it is still there
+    $keep = if ($ui.MirroringPcScreenMonitor.SelectedIndex -ge 0 -and $script:pcScreenMonitors.Count) {
+        $script:pcScreenMonitors[$ui.MirroringPcScreenMonitor.SelectedIndex].DeviceName
+    } else { $script:pcScreenWanted }
+    $script:pcScreenMonitors = @(Get-PcScreenMonitors)
+    $ui.MirroringPcScreenMonitor.Items.Clear()
+    foreach ($monitor in $script:pcScreenMonitors) { $null = $ui.MirroringPcScreenMonitor.Items.Add($monitor.Label) }
+    $index = 0
+    for ($i = 0; $i -lt $script:pcScreenMonitors.Count; $i++) {
+        if ($script:pcScreenMonitors[$i].DeviceName -eq $keep) { $index = $i }
+    }
+    if ($script:pcScreenMonitors.Count) { $ui.MirroringPcScreenMonitor.SelectedIndex = $index }
+}
+
+function Get-PcScreenMonitor {
+    $index = $ui.MirroringPcScreenMonitor.SelectedIndex
+    if ($index -lt 0 -or $index -ge $script:pcScreenMonitors.Count) { return $null }
+    return $script:pcScreenMonitors[$index]
+}
+
+function Get-PcScreenAppValue {
+    # "Name  (package)" from the list, or what was typed; empty for the home screen
+    $text = "$($ui.MirroringPcScreenApp.Text)".Trim()
+    if ($text -match '^(\+?).*\(([A-Za-z0-9_.]+)\)$') { return $Matches[1] + $Matches[2] }
+    return $text
+}
+
+function Update-PcScreenApps {
+    # the phone's apps by name, as for Start app; what is typed is kept
+    if (-not (Get-Command Get-AppLabels -ErrorAction SilentlyContinue)) { return }
+    $serial = Get-TargetSerial
+    if (-not $serial) { return }
+    $names = Get-AppLabels -Serial $serial
+    $typed = $ui.MirroringPcScreenApp.Text
+    $ui.MirroringPcScreenApp.Items.Clear()
+    if ($names) {
+        foreach ($entry in @($names.GetEnumerator() | Sort-Object -Property Value)) {
+            $null = $ui.MirroringPcScreenApp.Items.Add(('{0}  ({1})' -f $entry.Value, $entry.Key))
+        }
+    }
+    $ui.MirroringPcScreenApp.Text = $typed
+}
+
+function Update-PcScreenButtons {
+    $on = Test-PcScreenRunning
+    $ui.MirroringPcScreenStart.IsEnabled = -not $on
+    $ui.MirroringPcScreenStop.IsEnabled = $on
+}
+
+function Start-PcScreenMirror {
+    $serial = Get-TargetSerial
+    if (-not $serial) { return }
+    $monitor = Get-PcScreenMonitor
+    if (-not $monitor) { Update-PcScreenMonitors; $monitor = Get-PcScreenMonitor }
+    $density = $script:pcScreenSizes["$($ui.MirroringPcScreenSize.SelectedItem)"]
+    if (-not $density) { $density = 240 }
+    $app = Get-PcScreenAppValue
+    Write-Log "Putting $serial on screen $($monitor.Number) as a PC screen ..." $colorStep
+    $ui.MirroringPcScreenStart.IsEnabled = $false
+    try { $result = Start-PcScreen -Serial $serial -Monitor $monitor -Density $density -App $app }
+    finally { Update-PcScreenButtons }
+    if (-not $result.Ok) { Write-Log ('The PC screen did not start: ' + $result.Message) $colorBad; return }
+    Write-Log $result.Message $colorGood
+    # watches for the window being closed by its own X, to put the phone back
+    if (-not $script:pcScreenTimer) {
+        $script:pcScreenTimer = New-Object System.Windows.Threading.DispatcherTimer
+        $script:pcScreenTimer.Interval = [TimeSpan]::FromMilliseconds(1500)
+        $script:pcScreenTimer.Add_Tick({
+            if ($script:busy -gt 0) { return }
+            if ((Update-PcScreen) -ne 'on') {
+                $script:pcScreenTimer.Stop()
+                Update-PcScreenButtons
+                Write-Log 'The PC screen closed; the phone screen is back as it was.' $colorInfo
+            }
+        })
+    }
+    $script:pcScreenTimer.Start()
+}
+
+function Stop-PcScreenMirror {
+    if ($script:pcScreenTimer) { $script:pcScreenTimer.Stop() }
+    if (Stop-PcScreen) { Write-Log 'The PC screen is off; the phone screen is back as it was.' $colorInfo }
+    Update-PcScreenButtons
+}
+
+function Reset-PcScreenPhone {
+    $serial = Get-TargetSerial
+    if (-not $serial) { return }
+    if (Test-PcScreenRunning) { Stop-PcScreenMirror; return }
+    $kept = Test-Path -LiteralPath (Get-PcScreenStateFile -Serial $serial)
+    $null = Restore-PcScreen -Serial $serial -Defaults
+    if ($kept) { Write-Log "$serial has the screen size, density and rotation back that it had before the PC screen." $colorGood }
+    else { Write-Log "$serial is back to its own screen size and density, with automatic rotation." $colorGood }
+}
+
+$ui.MirroringPcScreenSize.Items.Clear()
+foreach ($name in $script:pcScreenSizes.Keys) { $null = $ui.MirroringPcScreenSize.Items.Add($name) }
+$ui.MirroringPcScreenSize.SelectedItem = 'Medium'
+Update-PcScreenMonitors
+
 # ------------------------------------------------------- read from the phone ----
 
 function Show-ScrcpyDisplays {
@@ -476,6 +584,11 @@ $ui.MirroringBrowseRecord.Add_Click({
     }
 })
 $ui.MirroringStartApp.Add_DropDownOpened({ Update-StartAppChoices })
+$ui.MirroringPcScreenMonitor.Add_DropDownOpened({ Update-PcScreenMonitors })
+$ui.MirroringPcScreenApp.Add_DropDownOpened({ Update-PcScreenApps })
+$ui.MirroringPcScreenStart.Add_Click({ Start-PcScreenMirror })
+$ui.MirroringPcScreenStop.Add_Click({ Stop-PcScreenMirror })
+$ui.MirroringPcScreenReset.Add_Click({ Reset-PcScreenPhone })
 
 # ---------------------------------------------------------------- settings ----
 
@@ -515,6 +628,13 @@ foreach ($entry in @(
         -Set { param($v) if ($v -or ($emptyToo -and $null -ne $v)) { $box.Text = "$v" } }.GetNewClosure()
 }
 
+Register-Setting -Name 'Mirroring.PcScreenMonitor' -Get { $m = Get-PcScreenMonitor; if ($m) { $m.DeviceName } else { '' } } `
+    -Set { param($v) if ($v) { $script:pcScreenWanted = "$v"; Update-PcScreenMonitors } }
+Register-Setting -Name 'Mirroring.PcScreenSize' -Get { "$($ui.MirroringPcScreenSize.SelectedItem)" } `
+    -Set { param($v) if ($v -and $script:pcScreenSizes.Contains("$v")) { $ui.MirroringPcScreenSize.SelectedItem = "$v" } }
+Register-Setting -Name 'Mirroring.PcScreenApp' -Get { "$($ui.MirroringPcScreenApp.Text)" } `
+    -Set { param($v) if ($null -ne $v) { $ui.MirroringPcScreenApp.Text = "$v" } }
+
 Register-Setting -Name 'Mirroring.TimeLimit' -Get { Get-NumberValue -Box $ui.MirroringTimeLimit -Default 0 -Minimum 0 -Maximum 86400 } `
     -Set { param($v) if ($null -ne $v) { try { $ui.MirroringTimeLimit.Text = "$([Math]::Max(0, [Math]::Min(86400, [int]$v)))" } catch { } } }
 
@@ -522,4 +642,8 @@ Register-Setting -Name 'Mirroring.TimeLimit' -Get { Get-NumberValue -Box $ui.Mir
 # a mirror someone is using outlives the control window. Only the handles go.
 Register-Cleanup {
     foreach ($process in @($script:scrcpyProcesses)) { try { $process.Dispose() } catch { } }
+    # the PC screen is the exception: the phone's own settings are changed while
+    # it runs, and only this window puts them back
+    if ($script:pcScreenTimer) { $script:pcScreenTimer.Stop() }
+    if (Get-Command Stop-PcScreen -ErrorAction SilentlyContinue) { $null = Stop-PcScreen }
 }

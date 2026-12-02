@@ -61,6 +61,7 @@ Update-Splash -Text 'Reading the shared parts ...' -Percent 10
 . (Join-Path $scriptRoot 'shared\Contacts.ps1')
 . (Join-Path $scriptRoot 'shared\Wifi.ps1')
 . (Join-Path $scriptRoot 'shared\VirtualCamera.ps1')
+. (Join-Path $scriptRoot 'shared\PcScreen.ps1')
 . (Join-Path $scriptRoot 'shared\Clipboard.ps1')
 . (Join-Path $scriptRoot 'shared\Ftp.ps1')
 . (Join-Path $scriptRoot 'shared\FtpClassicPage.ps1')
@@ -1480,6 +1481,64 @@ $btnShowCommand.Text = 'Show command'
 $btnShowCommand.Location = New-Object System.Drawing.Point(658, 232)
 $btnShowCommand.Size = New-Object System.Drawing.Size(140, 36)
 $tabScrcpy.Controls.Add($btnShowCommand)
+
+# the phone full screen on a monitor of this PC (shared\PcScreen.ps1)
+$grpPcScreen = New-Object System.Windows.Forms.GroupBox
+$grpPcScreen.Text = 'As a PC screen  (the phone full screen on a monitor, landscape, used like a computer)'
+$tabScrcpy.Controls.Add($grpPcScreen)
+
+$lblPcScreenMonitor = New-Object System.Windows.Forms.Label
+$lblPcScreenMonitor.Text = 'Screen'
+$lblPcScreenMonitor.TextAlign = 'MiddleLeft'
+$grpPcScreen.Controls.Add($lblPcScreenMonitor)
+
+$cmbPcScreenMonitor = New-Object System.Windows.Forms.ComboBox
+$cmbPcScreenMonitor.DropDownStyle = 'DropDownList'
+$grpPcScreen.Controls.Add($cmbPcScreenMonitor)
+$toolTip.SetToolTip($cmbPcScreenMonitor, "The monitor of this PC the phone fills; the numbers are the ones in Windows' Settings > Display")
+
+$lblPcScreenSize = New-Object System.Windows.Forms.Label
+$lblPcScreenSize.Text = 'Interface'
+$lblPcScreenSize.TextAlign = 'MiddleLeft'
+$grpPcScreen.Controls.Add($lblPcScreenSize)
+
+$cmbPcScreenSize = New-Object System.Windows.Forms.ComboBox
+$cmbPcScreenSize.DropDownStyle = 'DropDownList'
+$null = $cmbPcScreenSize.Items.AddRange(@('Small', 'Medium', 'Large'))
+$cmbPcScreenSize.SelectedItem = 'Medium'
+$grpPcScreen.Controls.Add($cmbPcScreenSize)
+$toolTip.SetToolTip($cmbPcScreenSize, "How big the phone's buttons and text are on the monitor (Android's density: 160, 240, 320)")
+
+$lblPcScreenApp = New-Object System.Windows.Forms.Label
+$lblPcScreenApp.Text = 'Open app'
+$lblPcScreenApp.TextAlign = 'MiddleLeft'
+$grpPcScreen.Controls.Add($lblPcScreenApp)
+
+$cmbPcScreenApp = New-Object System.Windows.Forms.ComboBox
+$cmbPcScreenApp.DropDownStyle = 'DropDown'
+$cmbPcScreenApp.DropDownWidth = 360
+$grpPcScreen.Controls.Add($cmbPcScreenApp)
+$toolTip.SetToolTip($cmbPcScreenApp, 'An app to open on it: open the list to pick one by name - it is read from the phone - or type a package. Empty: the home screen')
+
+$btnPcScreenStart = New-Object System.Windows.Forms.Button
+$btnPcScreenStart.Text = 'Start PC screen'
+$btnPcScreenStart.Font = New-Object System.Drawing.Font('Segoe UI', 9, [System.Drawing.FontStyle]::Bold)
+$btnPcScreenStart.Size = New-Object System.Drawing.Size(140, 30)
+$grpPcScreen.Controls.Add($btnPcScreenStart)
+$toolTip.SetToolTip($btnPcScreenStart, "Put the phone on the chosen monitor now, full screen; its own screen goes dark. Left Alt+F leaves full screen; closing the window puts the phone back")
+
+$btnPcScreenStop = New-Object System.Windows.Forms.Button
+$btnPcScreenStop.Text = 'Stop PC screen'
+$btnPcScreenStop.Size = New-Object System.Drawing.Size(130, 30)
+$btnPcScreenStop.Enabled = $false
+$grpPcScreen.Controls.Add($btnPcScreenStop)
+$toolTip.SetToolTip($btnPcScreenStop, "Close it and put the phone's screen size, density and rotation back")
+
+$btnPcScreenReset = New-Object System.Windows.Forms.Button
+$btnPcScreenReset.Text = 'Reset phone screen'
+$btnPcScreenReset.Size = New-Object System.Drawing.Size(150, 30)
+$grpPcScreen.Controls.Add($btnPcScreenReset)
+$toolTip.SetToolTip($btnPcScreenReset, 'When the phone was left with the PC screen size or rotation (the cable was pulled, AndroidDC closed): put back what it had, or the defaults')
 
 
 # --- tab: more scrcpy options -------------------------------------------------
@@ -5186,6 +5245,112 @@ function Get-ExtraScrcpyArguments {
     if (-not $extra) { return @() }
     return @($extra -split '\s+(?=(?:[^"]*"[^"]*")*[^"]*$)' | Where-Object { $_ -ne '' })
 }
+
+# --- the phone as a PC screen (shared\PcScreen.ps1) -------------------------------
+
+$script:pcScreenSizes = @{ 'Small' = 160; 'Medium' = 240; 'Large' = 320 }
+$script:pcScreenMonitors = @()
+$script:pcScreenWanted = ''      # the monitor the settings asked for
+
+function Update-PcScreenMonitors {
+    # this PC's monitors; the one picked stays picked when it is still there
+    $keep = if ($cmbPcScreenMonitor.SelectedIndex -ge 0 -and $script:pcScreenMonitors.Count) {
+        $script:pcScreenMonitors[$cmbPcScreenMonitor.SelectedIndex].DeviceName
+    } else { $script:pcScreenWanted }
+    $script:pcScreenMonitors = @(Get-PcScreenMonitors)
+    $cmbPcScreenMonitor.BeginUpdate()
+    $cmbPcScreenMonitor.Items.Clear()
+    foreach ($monitor in $script:pcScreenMonitors) { $null = $cmbPcScreenMonitor.Items.Add($monitor.Label) }
+    $cmbPcScreenMonitor.EndUpdate()
+    $index = 0
+    for ($i = 0; $i -lt $script:pcScreenMonitors.Count; $i++) {
+        if ($script:pcScreenMonitors[$i].DeviceName -eq $keep) { $index = $i }
+    }
+    if ($script:pcScreenMonitors.Count) { $cmbPcScreenMonitor.SelectedIndex = $index }
+}
+
+function Get-PcScreenMonitor {
+    $index = $cmbPcScreenMonitor.SelectedIndex
+    if ($index -lt 0 -or $index -ge $script:pcScreenMonitors.Count) { return $null }
+    return $script:pcScreenMonitors[$index]
+}
+
+function Get-PcScreenAppValue {
+    # "Name  (package)" from the list, or what was typed; empty for the home screen
+    $text = $cmbPcScreenApp.Text.Trim()
+    if ($text -match '^(\+?).*\(([A-Za-z0-9_.]+)\)$') { return $Matches[1] + $Matches[2] }
+    return $text
+}
+
+function Update-PcScreenApps {
+    # the phone's apps by name, as for Start app; what is typed is kept
+    $serial = Get-TargetSerial
+    if (-not $serial) { return }
+    $names = Get-AppLabels -Serial $serial
+    $typed = $cmbPcScreenApp.Text
+    $cmbPcScreenApp.BeginUpdate()
+    $cmbPcScreenApp.Items.Clear()
+    foreach ($entry in @($names.GetEnumerator() | Sort-Object -Property Value)) {
+        $null = $cmbPcScreenApp.Items.Add(('{0}  ({1})' -f $entry.Value, $entry.Key))
+    }
+    $cmbPcScreenApp.EndUpdate()
+    $cmbPcScreenApp.Text = $typed
+}
+
+function Update-PcScreenButtons {
+    $on = Test-PcScreenRunning
+    $btnPcScreenStart.Enabled = -not $on
+    $btnPcScreenStop.Enabled = $on
+}
+
+function Start-PcScreenMirror {
+    $serial = Get-TargetSerial
+    if (-not $serial) { return }
+    $monitor = Get-PcScreenMonitor
+    if (-not $monitor) { Update-PcScreenMonitors; $monitor = Get-PcScreenMonitor }
+    $density = $script:pcScreenSizes["$($cmbPcScreenSize.SelectedItem)"]
+    if (-not $density) { $density = 240 }
+    $app = Get-PcScreenAppValue
+    Write-Log "Putting $serial on screen $($monitor.Number) as a PC screen ..." $colorStep
+    $btnPcScreenStart.Enabled = $false
+    $result = $null
+    try { $result = Start-PcScreen -Serial $serial -Monitor $monitor -Density $density -App $app }
+    finally { Update-PcScreenButtons }
+    if (-not $result -or -not $result.Ok) {
+        if ($result) { Write-Log ('The PC screen did not start: ' + $result.Message) $colorBad }
+        return
+    }
+    Write-Log $result.Message $colorGood
+    # watches for the window being closed by its own X, to put the phone back
+    $pcScreenTimer.Start()
+}
+
+function Stop-PcScreenMirror {
+    $pcScreenTimer.Stop()
+    if (Stop-PcScreen) { Write-Log 'The PC screen is off; the phone screen is back as it was.' $colorInfo }
+    Update-PcScreenButtons
+}
+
+function Reset-PcScreenPhone {
+    $serial = Get-TargetSerial
+    if (-not $serial) { return }
+    if (Test-PcScreenRunning) { Stop-PcScreenMirror; return }
+    $kept = Test-Path -LiteralPath (Get-PcScreenStateFile -Serial $serial)
+    $null = Restore-PcScreen -Serial $serial -Defaults
+    if ($kept) { Write-Log "$serial has the screen size, density and rotation back that it had before the PC screen." $colorGood }
+    else { Write-Log "$serial is back to its own screen size and density, with automatic rotation." $colorGood }
+}
+
+$pcScreenTimer = New-Object System.Windows.Forms.Timer
+$pcScreenTimer.Interval = 1500
+$pcScreenTimer.Add_Tick({
+    if ((Update-PcScreen) -ne 'on') {
+        $pcScreenTimer.Stop()
+        Update-PcScreenButtons
+        Write-Log 'The PC screen closed; the phone screen is back as it was.' $colorInfo
+    }
+})
+Update-PcScreenMonitors
 
 function Get-StartAppValue {
     <#
@@ -10271,6 +10436,25 @@ function Update-MirrorLayout {
     $inner = $width - 24
     $half = [int](($inner - 12) / 2)
 
+    # As a PC screen first: one click, so it sits where it is seen
+    $lblPcScreenMonitor.SetBounds(12, 26, 48, 20)
+    $cmbPcScreenMonitor.SetBounds(62, 22, 190, 24)
+    $lblPcScreenSize.SetBounds(264, 26, 56, 20)
+    $cmbPcScreenSize.SetBounds(322, 22, 84, 24)
+    # the app beside them, or on a row of its own when it would be too narrow
+    $row = 0
+    if (($inner - 492) -ge 160) {
+        $lblPcScreenApp.SetBounds(418, 26, 60, 20)
+        $cmbPcScreenApp.SetBounds(480, 22, ($inner - 492), 24)
+    } else {
+        $row = 32
+        $lblPcScreenApp.SetBounds(12, 58, 60, 20)
+        $cmbPcScreenApp.SetBounds(74, 54, [Math]::Max(140, $inner - 86), 24)
+    }
+    $null = Set-ButtonRowLeft -Left 12 -Top (54 + $row) -Buttons @($btnPcScreenStart, $btnPcScreenStop, $btnPcScreenReset)
+    $grpPcScreen.SetBounds(12, 6, $inner, (92 + $row))
+    $top = 6 + 92 + $row + 6
+
     $x = 12
     foreach ($pair in @(@('Max size', $cmbMaxSize, 58, 80), @('Bit rate', $cmbBitrate, 52, 80),
             @('Max FPS', $cmbFps, 58, 70), @('Codec', $cmbCodec, 46, 110))) {
@@ -10287,8 +10471,8 @@ function Update-MirrorLayout {
     } else {
         $btnListEncoders.SetBounds($x, 21, $btnListEncoders.Width, 26)
     }
-    $grpVideo.SetBounds(12, 6, $inner, $videoHeight)
-    $y = 6 + $videoHeight + 6
+    $grpVideo.SetBounds(12, $top, $inner, $videoHeight)
+    $y = $top + $videoHeight + 6
 
     $windowBoxes = @($chkFullscreen, $chkBorderless, $chkOnTop, $chkNoScreensaver)
     $phoneBoxes = @($chkScreenOff, $chkStayAwake, $chkNoAudio, $chkViewOnly, $chkPowerOff)
@@ -12482,6 +12666,9 @@ function Save-Settings {
             NewDisplay     = $chkNewDisplay.Checked
             NewDisplaySize = $txtNewDisplay.Text
             StartApp       = $cmbStartApp.Text
+            PcScreenMonitor = $(if (Get-PcScreenMonitor) { (Get-PcScreenMonitor).DeviceName } else { '' })
+            PcScreenSize   = "$($cmbPcScreenSize.SelectedItem)"
+            PcScreenApp    = $cmbPcScreenApp.Text
             ExtraArgs      = $txtExtraArgs.Text
             Otg            = $chkOtg.Checked
             Keyboard       = "$($cmbKeyboard.SelectedItem)"
@@ -12564,6 +12751,9 @@ function Restore-Settings {
     $value = Get-Setting 'NewDisplay';     if ($null -ne $value) { $chkNewDisplay.Checked = [bool]$value }
     $value = Get-Setting 'NewDisplaySize'; if ($value) { $txtNewDisplay.Text = $value }
     $value = Get-Setting 'StartApp';       if ($null -ne $value) { $cmbStartApp.Text = $value }
+    $value = Get-Setting 'PcScreenMonitor'; if ($value) { $script:pcScreenWanted = "$value"; Update-PcScreenMonitors }
+    $value = Get-Setting 'PcScreenSize';   if ($value -and $cmbPcScreenSize.Items.Contains("$value")) { $cmbPcScreenSize.SelectedItem = "$value" }
+    $value = Get-Setting 'PcScreenApp';    if ($null -ne $value) { $cmbPcScreenApp.Text = "$value" }
     $value = Get-Setting 'ExtraArgs';      if ($null -ne $value) { $txtExtraArgs.Text = $value }
     $value = Get-Setting 'Otg';            if ($null -ne $value) { $chkOtg.Checked = [bool]$value }
     $value = Get-Setting 'Keyboard';       if ($value -and $cmbKeyboard.Items.Contains($value)) { $cmbKeyboard.SelectedItem = $value }
@@ -12828,6 +13018,11 @@ $btnKeyboardLayout.Add_Click({
     Write-Log 'Set the physical keyboard layout there (needed once for uhid/aoa).' $colorWarn
 })
 $btnScrcpyClose.Add_Click({ Close-Scrcpy })
+$cmbPcScreenMonitor.Add_DropDown({ Update-PcScreenMonitors })
+$cmbPcScreenApp.Add_DropDown({ Update-PcScreenApps })
+$btnPcScreenStart.Add_Click({ Start-PcScreenMirror })
+$btnPcScreenStop.Add_Click({ Stop-PcScreenMirror })
+$btnPcScreenReset.Add_Click({ Reset-PcScreenPhone })
 $btnListDisplays.Add_Click({ Show-ScrcpyDisplays })
 $btnShowCommand.Add_Click({
     $serial = Get-SelectedSerial
@@ -14712,6 +14907,9 @@ $form.Add_FormClosing({
     Stop-AudioListen
     # the PC camera goes with the window (the host would also stop on its own)
     $null = Stop-VCam
+    # the PC screen changed the phone's own settings, and only this window puts them back
+    $pcScreenTimer.Stop()
+    $null = Stop-PcScreen
     Stop-LiveShell -Quiet
     Stop-Logcat -Quiet
     # Never leave the machine pointing at a proxy that dies with this window.

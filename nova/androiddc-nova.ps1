@@ -112,6 +112,9 @@ if (Test-Path -LiteralPath $wifiScript -PathType Leaf) { . $wifiScript }
 # the phone camera as a Windows camera (windows\vcam)
 $vcamScript = Join-Path $script:toolsRoot 'shared\VirtualCamera.ps1'
 if (Test-Path -LiteralPath $vcamScript -PathType Leaf) { . $vcamScript }
+# the phone full screen on a monitor of this PC, as a PC screen
+$pcScreenScript = Join-Path $script:toolsRoot 'shared\PcScreen.ps1'
+if (Test-Path -LiteralPath $pcScreenScript -PathType Leaf) { . $pcScreenScript }
 if ($SettingsFile) { $script:settingsPath = $SettingsFile }
 # a window far off screen is not a place to remember
 $script:keepWindowPlace = -not $OffScreen

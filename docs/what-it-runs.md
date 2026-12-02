@@ -56,6 +56,9 @@ Windows nor the phone reinterprets.
 | Keyboards | `adb shell ime list\|enable\|disable\|set\|reset` |
 | Hotspot | the settings screen driven through `uiautomator`, verified with `dumpsys tethering` |
 | USB tethering | `adb shell svc usb setFunctions rndis` |
+| As a PC screen, reading first | `adb shell wm size`, `wm density`, `settings get system accelerometer_rotation\|user_rotation`, `wm get-ignore-orientation-request` |
+| As a PC screen | `adb shell wm size <short>x<long>` (the monitor turned upright), `wm density 160\|240\|320`, `settings put system accelerometer_rotation 0`, `settings put system user_rotation 1`, `wm user-rotation lock 1`, `wm set-ignore-orientation-request true`; then `scrcpy --window-title="AndroidDC PC screen" --window-x/y (on the monitor) --fullscreen --turn-screen-off --stay-awake --always-on-top --keyboard=uhid --video-bit-rate=8M --max-fps=60 --keep-active [--start-app=<package>]` |
+| As a PC screen, closed; Reset phone screen | `adb shell wm size <what it had>\|reset`, `wm density <what it had>\|reset`, `wm set-ignore-orientation-request <what it had>`, `wm user-rotation free` (or `lock <what it had>`), `settings put system user_rotation\|accelerometer_rotation <what it had>` |
 
 ## Apps
 
@@ -276,6 +279,7 @@ The rules you set are listed in the log at startup and in the menu of the icon b
 | FTP login for reconnection | An encrypted file per phone under `%LOCALAPPDATA%\AndroidDC\Ftp` | Removed by **Stop server** or **Uninstall FTP phone app** on this PC; stopping from the phone leaves the encrypted copy until a later PC action |
 | Start with Windows | the value `AndroidDC` under `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, only when you turn it on | When you turn it off; nothing else under that key is touched |
 | scrcpy and app output | `%TEMP%\androiddc-<pid>.*` | When the program closes |
+| What a phone had before As a PC screen | `%APPDATA%\AndroidDC\pc-screen\<phone>.json`, while it runs | When it is put back |
 | Media previews | `%TEMP%\androiddc-<pid>.preview.*` | When the program closes |
 | Downloads you asked for | The PC folder you chose | Kept, they are yours |
 

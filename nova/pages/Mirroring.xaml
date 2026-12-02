@@ -48,6 +48,49 @@
       <TabItem Header="Mirroring">
         <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,0,6,0">
           <StackPanel>
+            <!-- ======================================== as a PC screen == -->
+            <Border Style="{StaticResource MirroringCard}">
+              <StackPanel>
+                <WrapPanel Margin="0,0,0,8">
+                  <TextBlock Text="AS A PC SCREEN" Style="{StaticResource Caps}" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                  <TextBlock Text="The phone full screen on a monitor, landscape, at the monitor's size - used like a computer"
+                             Style="{StaticResource MutedLine}" VerticalAlignment="Center"/>
+                </WrapPanel>
+                <WrapPanel>
+                  <StackPanel Style="{StaticResource MirroringField}" Width="210">
+                    <TextBlock Text="Screen" Style="{StaticResource FieldLabel}"/>
+                    <ComboBox x:Name="MirroringPcScreenMonitor"
+                              ToolTip="The monitor of this PC the phone fills; the numbers are the ones in Windows' Settings &gt; Display"/>
+                  </StackPanel>
+                  <StackPanel Style="{StaticResource MirroringField}" Width="130">
+                    <TextBlock Text="Interface" Style="{StaticResource FieldLabel}"/>
+                    <ComboBox x:Name="MirroringPcScreenSize"
+                              ToolTip="How big the phone's buttons and text are on the monitor (Android's density: 160, 240, 320)"/>
+                  </StackPanel>
+                  <StackPanel Style="{StaticResource MirroringField}" Width="290">
+                    <TextBlock Text="Open an app" Style="{StaticResource FieldLabel}"/>
+                    <ComboBox x:Name="MirroringPcScreenApp" IsEditable="True"
+                              ToolTip="An app to open on it: open the list to pick one by name - it is read from the phone - or type a package. Empty: the home screen"/>
+                  </StackPanel>
+                </WrapPanel>
+                <WrapPanel>
+                  <Button x:Name="MirroringPcScreenStart" Style="{StaticResource Primary}" Margin="0,0,8,0"
+                          ToolTip="Put the phone on the chosen monitor now, full screen; its own screen goes dark">
+                    <StackPanel Orientation="Horizontal">
+                      <TextBlock Text="&#xE7F4;" Style="{StaticResource Glyph}"/>
+                      <TextBlock Text="Start PC screen" Margin="8,0,0,0" VerticalAlignment="Center"/>
+                    </StackPanel>
+                  </Button>
+                  <Button x:Name="MirroringPcScreenStop" Content="Stop PC screen" Margin="0,0,8,0" IsEnabled="False"
+                          ToolTip="Close it and put the phone's screen size, density and rotation back"/>
+                  <Button x:Name="MirroringPcScreenReset" Style="{StaticResource Ghost}" Content="Reset phone screen"
+                          ToolTip="When the phone was left with the PC screen's size or rotation (the cable was pulled, AndroidDC closed): put back what it had, or the defaults"/>
+                </WrapPanel>
+                <TextBlock Style="{StaticResource MutedLine}" Margin="0,8,0,0" TextWrapping="Wrap"
+                           Text="Keyboard and mouse work as on a PC. Left Alt+F leaves full screen; closing the window, Stop, or closing AndroidDC puts the phone back as it was."/>
+              </StackPanel>
+            </Border>
+
             <Grid>
               <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*"/>

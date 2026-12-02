@@ -129,6 +129,17 @@ Five inner pages holding everything you do not need every day.
 
 ### Mirroring (scrcpy)
 
+**As a PC screen**, at the top: **Start PC screen** puts the phone full screen on a monitor
+of this PC, landscape and at the monitor's own size, with an interface sized for a desk, so
+it is used like a computer with the PC's keyboard and mouse. Choose the **Screen** (the
+numbers are Windows' own, from Settings > Display; a second monitor is offered first), the
+**Interface** size, and optionally an app to **Open** on it - open the list to pick one by
+name, or type a package; empty opens the home screen. The phone's own screen goes dark
+meanwhile. Left Alt+F leaves full screen. **Stop PC screen**, closing the mirror window, or
+closing AndroidDC puts the phone's screen size, density and rotation back as they were. If
+the phone is ever left looking wrong (the cable was pulled while it ran), **Reset phone
+screen** puts it back.
+
 The full scrcpy surface: max size, bit rate, fps, video codec, display id, new virtual
 display and its size, start-app (pick one of the phone's apps by name, or type a package),
 fullscreen, borderless, always on top, screen off, stay

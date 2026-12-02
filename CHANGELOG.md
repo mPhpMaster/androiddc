@@ -2,6 +2,30 @@
 
 [← back to the README](README.md)
 
+## Unreleased
+
+### The phone as a PC screen
+
+Mirroring (Advanced > Mirroring in the classic window) has an **As a PC screen** box at the
+top: **Start PC screen** puts the phone full screen on a monitor of this PC, in landscape and
+at the monitor's own size, with an interface sized for a desk - used like a computer, with
+the PC's keyboard and mouse. Pick the **Screen** (this PC's monitors, numbered as Windows
+numbers them; a second one is offered first), the **Interface** size (Small, Medium, Large)
+and, if you like, an app to **Open** on it (picked by name from the phone, or a package);
+empty opens the home screen.
+
+Android is told its screen is the monitor's shape turned upright (1080x1920 for a 1920x1080
+monitor) and locked to landscape, so nothing is stretched. What the phone had - its size and
+density, its rotation, whether apps may force their orientation - is kept on this PC and put
+back when the mirror closes: by **Stop PC screen**, by the mirror window's own X, or when
+AndroidDC closes. A run that never got to put it back (the cable pulled) is put back by the
+next start, or by **Reset phone screen**.
+
+It grew out of a script of the user's own. Measured on a Redmi 13C (Android 15) on a second
+1920x1080 monitor: on in about 6 s, the app chosen opens on it, and the phone has exactly the
+settings it had afterwards, closed either way. On that phone `settings put system
+user_rotation` was put back at once; `wm user-rotation lock` is what holds.
+
 ## 1.9.2
 
 **The PC camera from the tray, and Mirror while it is on**, in both windows; and a fix for commands to the camera that went unread.
