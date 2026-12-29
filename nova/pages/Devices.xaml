@@ -24,7 +24,8 @@
       <Button x:Name="DevicesConnect" Content="Connect via IP" Margin="0,0,8,6"/>
       <Button x:Name="DevicesRename" Content="Rename" Margin="0,0,8,6"/>
       <Button x:Name="DevicesFavorite" Content="Favorite" Margin="0,0,8,6"/>
-      <Button x:Name="DevicesRead" Content="Health" Margin="0,0,8,6"/>
+      <Button x:Name="DevicesAppearance" Content="Photo and color" Margin="0,0,8,6"/>
+      <Button x:Name="DevicesRead"  Content="Health" Margin="0,0,8,6"/>
     </WrapPanel>
   </StackPanel>
 </Grid>

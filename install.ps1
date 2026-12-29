@@ -33,7 +33,7 @@
 param(
     # where AndroidDC goes; ANDROIDDC_DIR, then %LOCALAPPDATA%\Programs\AndroidDC
     [string]$Destination = '',
-    # a release tag such as v1.11.0; the latest release when empty
+    # a release tag such as v1.12.0; the latest release when empty
     [string]$Version = '',
     # leave the Start menu alone
     [switch]$NoStartMenu,

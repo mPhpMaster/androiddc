@@ -5,7 +5,7 @@ if (Test-Path $script:appearancePath) {
 }
 $script:arabicText = @{}
 if ($script:appearance.Language -eq 'Arabic') {
-    foreach ($file in 'Arabic','ArabicPages','ArabicHints','ArabicMessages','ArabicControls','ArabicRuntime','ArabicStatus') {
+    foreach ($file in 'Arabic','ArabicPages','ArabicHints','ArabicMessages','ArabicControls','ArabicRuntime','ArabicStatus','ArabicSessions') {
         $dictionary = Get-Content (Join-Path $scriptRoot "ui\$file.json") -Raw -Encoding UTF8 | ConvertFrom-Json -ErrorAction Stop
         foreach ($prop in $dictionary.PSObject.Properties) { $script:arabicText[$prop.Name] = $prop.Value }
     }
@@ -30,6 +30,11 @@ function Set-LocalizedOptions {
 function Get-UiLabel {
     param([string]$Label)
     if ($script:arabicText.ContainsKey($Label)) { return $script:arabicText[$Label] }
+    if ($script:arabicText.Count -and $Label -match '^(?<prefix>Connected to|Selected the existing wireless connection|Log saved to|Backup schedule|Update|Automatic backup saved|Encrypted snapshot|Rule event|Device|Cannot read|Saved|Loaded|Copied|Installed|Reading|Opened|Stopped|Starting|Uninstalled|Moved|Downloaded|Uploaded|Reconnecting|Checking|Connecting|Disconnected from)[: ]+(?<suffix>.+)$') {
+        $prefix = $Matches.prefix
+        $suffix = $Matches.suffix
+        if ($script:arabicText.ContainsKey($prefix)) { return "$($script:arabicText[$prefix]) $suffix" }
+    }
     return $Label
 }
 
@@ -79,7 +84,7 @@ function Show-QuickLauncher {
     $null = $panel.Children.Add($search)
     $null = $panel.Children.Add($list)
     $options = @(
-        foreach ($name in 'Appearance','Check updates','Diagnostics','Notifications','Start Mirror') {
+        foreach ($name in 'Appearance','Global shortcuts','Check updates','Diagnostics','Notifications','Start Mirror') {
             [pscustomobject]@{Label=(Get-UiLabel $name);Action=$name;Value=$name}
         }
         foreach ($page in Get-PagesInNavOrder) {
@@ -116,6 +121,7 @@ function Show-QuickLauncher {
     switch ($item.Action) {
         'Page' { Show-Page $item.Value }
         'Appearance' { Set-NovaAppearance }
+        'Global shortcuts' { Set-NovaHotkeys -Toggle }
         'Check updates' { Invoke-NovaUpdate }
         'Start Mirror' { Start-Scrcpy }
         'Diagnostics' {
@@ -125,8 +131,21 @@ function Show-QuickLauncher {
         }
         'Notifications' {
             if (-not $serial) { return }
-            $res = Invoke-DeviceShell -Serial $serial -CommandArguments @('dumpsys notification | grep NotificationRecord')
-            $null = Show-InputDialog -Title Notifications -Fields @('Active notifications') -Values @($res.Text) -Multiline @('Active notifications')
+            $choice = Show-Choice -Title Notifications -Text 'Open the phone notification shade in a mirror. Reply using the app reply button when available.' -Choices @('Open notifications','Show list')
+            if ($choice -eq 'Open notifications') {
+                $result = Invoke-DeviceShell -Serial $serial -CommandArguments @('cmd','statusbar','expand-notifications')
+                if ($result.ExitCode) { Write-Log $result.Text $colorWarn; return }
+                $active = @($script:displaySessions.Values | Where-Object { $_.Phone -eq (Get-PhoneKey $serial) -and $_.Mode -eq 'Mirror' -and -not $_.Process.HasExited })
+                if ($active.Count) { Show-Page sessions; $ui.SessionsList.SelectedItem = $active[0]; Invoke-SessionAction Show; return }
+                $argv = @('-s',$serial,'--no-audio','--window-title=AndroidDC-Notifications')
+                $proc = Start-Process -FilePath $script:scrcpyPath -ArgumentList $argv -PassThru -NoNewWindow
+                Register-DisplaySession $proc $serial Mirror $argv
+                $script:scrcpyProcesses += $proc
+                $null = Watch-DisplayWindow $proc $serial
+            } elseif ($choice -eq 'Show list') {
+                $res = Invoke-DeviceShell -Serial $serial -CommandArguments @('dumpsys notification | grep NotificationRecord')
+                $null = Show-InputDialog -Title Notifications -Fields @('Active notifications') -Values @($res.Text) -Multiline @('Active notifications')
+            }
         }
         'App' {
             if ($item.Value -match '^[a-zA-Z0-9_.]+$') {

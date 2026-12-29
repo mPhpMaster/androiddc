@@ -43,9 +43,15 @@ function Invoke-AppAction {
                 $file = Join-Path $desktop "$package ($($serial.Replace(':','-'))).lnk"
                 if (Test-Path -LiteralPath $file) { throw 'Shortcut already exists.' }
                 $link = (New-Object -ComObject WScript.Shell).CreateShortcut($file)
-                $link.TargetPath = $script:scrcpyPath
+                $link.TargetPath = Join-Path $PSHOME 'powershell.exe'
                 $link.WorkingDirectory = $script:toolsRoot
-                $link.Arguments = "-s $serial --new-display --start-app=$package"
+                $identity = Get-PhoneKey $serial
+                if ($identity -notmatch '^[a-zA-Z0-9_-]{4,80}$') { throw 'Original phone unavailable' }
+                $address = if ($script:directory[$identity]) { $script:directory[$identity].Address } else { '' }
+                if ($address -notmatch '^[0-9.]+:\d+$') { $address = '-' }
+                $helper = Join-Path $scriptRoot 'lib\LaunchShortcut.ps1'
+                $link.Arguments = '-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "' + $helper + '" ' + "$identity $serial $package $address"
+                $link.IconLocation = "$($script:scrcpyPath),0"
                 $link.Description = "Open $package on $serial"
                 $link.Save()
                 Show-Toast 'Desktop shortcut created'

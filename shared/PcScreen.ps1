@@ -24,6 +24,7 @@
 
 . (Join-Path $PSScriptRoot 'DeviceIdentity.ps1')
 $script:pcRestoring = $false
+$script:pendingDisplay = ''
 $script:pcScreenPhysical = $true
 $script:pcScreenProcess = $null
 $script:pcScreenSerial = ''
@@ -92,7 +93,7 @@ function Get-PcScreenMonitors {
 
 function Get-PcScreenStateFile {
     param([string]$Serial)
-    $safe = $Serial -replace '[^A-Za-z0-9._-]', '_'
+    $safe = (Get-PhoneKey $Serial) -replace '[^A-Za-z0-9._-]', '_'
     return Join-Path $env:APPDATA "AndroidDC\pc-screen\$safe.json"
 }
 
@@ -103,8 +104,9 @@ function Test-PcScreenRunning {
 
 function Read-PcScreenPhone {
     # what Start-PcScreen changes, as it is now
-    param([string]$Serial)
+    param([string]$Serial,[string[]]$RestoreCommands)
     $query = 'wm size; wm density; wm get-ignore-orientation-request; echo AUTO=$(settings get system accelerometer_rotation); echo USER=$(settings get system user_rotation)'
+    if ($RestoreCommands) { $query = ($RestoreCommands -join '; ') + '; ' + $query }
     $size = (Invoke-DeviceShell -Serial $Serial -CommandArguments @($query)).Text
     $density = $ignore = $size
     $auto = if ($size -match 'AUTO=([01])') { $Matches[1] } else { '' }
@@ -152,13 +154,16 @@ function Restore-PcScreen {
     param([string]$Serial, [switch]$Defaults, [switch]$KeepSnapshot)
 
     $file = Get-PcScreenStateFile -Serial $Serial
+    $legacy = Join-Path $env:APPDATA ('AndroidDC\pc-screen\' + ($Serial -replace '[^A-Za-z0-9._-]', '_') + '.json')
+    if (-not [IO.File]::Exists($file) -and [IO.File]::Exists($legacy)) { $file = $legacy }
     $saved = $null
+    $identity = ''
     if (Test-Path -LiteralPath $file) {
         try { $saved = Get-Content -LiteralPath $file -Raw | ConvertFrom-Json -ErrorAction Stop } catch { return $false }
         if (-not $saved) { return $false }
         if ($saved.PSObject.Properties['PhoneIdentity'] -and $saved.PhoneIdentity) {
-            $currentId = (Invoke-DeviceShell -Serial $Serial -CommandArguments @('getprop','ro.serialno')).Text.Trim()
-            if ($currentId -cne $saved.PhoneIdentity) { return $false }
+            $identity = $saved.PhoneIdentity
+            if ($identity -notmatch '^[a-zA-Z0-9_-]{4,80}$') { return $false }
         }
     }
     if (-not $saved) {
@@ -182,8 +187,11 @@ function Restore-PcScreen {
         $commands += "settings put system user_rotation $($saved.UserRotation)"
         $commands += "wm user-rotation lock $($saved.UserRotation)"
     }
-    $null = Invoke-DeviceShell -Serial $Serial -CommandArguments @(($commands -join '; '))
-    $actual = Read-PcScreenPhone -Serial $Serial
+    if ($identity) {
+        $commands = @('test "$(getprop ro.serialno)" = ' + $identity + ' || exit 1') + $commands
+    }
+    $actual = Read-PcScreenPhone -Serial $Serial -RestoreCommands $commands
+    if ($saved.PSObject.Properties['PhysicalDensity'] -and $actual.PhysicalDensity -ne $saved.PhysicalDensity) { return $false }
     if (-not $actual.DensityRead -or -not $actual.PhysicalSize -or $actual.Size -ne $saved.Size -or $actual.Density -ne $saved.Density) { return $false }
     foreach ($key in @('AutoRotation', 'UserRotation', 'IgnoreOrientation')) {
         if ($saved.$key -and $actual.$key -ne $saved.$key) {
@@ -192,7 +200,7 @@ function Restore-PcScreen {
         }
     }
     if ($KeepSnapshot) { return $true }
-    try { if (Test-Path -LiteralPath $file) { [IO.File]::Delete($file) } } catch { return $false }
+    try { if (Test-Path -LiteralPath $file) { [IO.File]::Delete($file); [IO.File]::Delete("$file.pid") } } catch { return $false }
     return $true
 }
 
@@ -216,12 +224,24 @@ function Start-PcScreen {
         return [pscustomobject]@{ Ok = $false; Message = 'A PC screen is open already (another AndroidDC window started it): close that one first.' }
     }
 
+    if ($Options['Identity'] -match '^[a-zA-Z0-9_-]{4,80}$') { $script:phoneIds[$Serial] = $Options['Identity'] }
     $script:pcScreenPhysical = (-not $Options['Mode'] -or $Options['Mode'] -eq 'Mirror')
     if ($script:pcScreenPhysical) {
+        if (-not $Options['Identity']) {
+            $id = (Invoke-DeviceShell -Serial $Serial -CommandArguments @('getprop','ro.serialno')).Text.Trim()
+            if ($id -match '^[a-zA-Z0-9_-]{4,80}$') { $Options['Identity'] = $id; $script:phoneIds[$Serial] = $id }
+        }
         $width = if ($Options['Width']) { $Options['Width'] } else { $Monitor.Width }
         $height = if ($Options['Height']) { $Options['Height'] } else { $Monitor.Height }
         # an earlier run that did not get to put things back: first put them back,
         # so what is kept now is what the phone really had
+        $snapshot = Get-PcScreenStateFile $Serial
+        if ([IO.File]::Exists($snapshot)) {
+            $prior = Get-Content -LiteralPath $snapshot -Raw | ConvertFrom-Json
+            if ($prior.PSObject.Properties['Owner'] -and (Get-Process -Id $prior.Owner -ErrorAction SilentlyContinue)) {
+                return [pscustomobject]@{Ok=$false;Message='Another session owns this display.'}
+            }
+        }
         if (Restore-PcScreen -Serial $Serial) { Write-Log 'Put back the phone screen settings an earlier PC screen left.' $colorInfo }
 
         $before = Read-PcScreenPhone -Serial $Serial
@@ -232,6 +252,7 @@ function Start-PcScreen {
         $null = New-Item -ItemType Directory -Force -Path (Split-Path -Parent $file)
         if ($Options['Identity'] -match '^[a-zA-Z0-9_-]+$') {
             $before['PhoneIdentity'] = $Options['Identity']
+            $before['Owner'] = $PID
         }
         $bytes = [Text.Encoding]::UTF8.GetBytes(($before | ConvertTo-Json))
         $stream = [IO.File]::Open($file,[IO.FileMode]::CreateNew,[IO.FileAccess]::Write,[IO.FileShare]::None)
@@ -240,7 +261,7 @@ function Start-PcScreen {
         if ($Options['Identity'] -match '^[a-zA-Z0-9_-]+$' -and $Serial -match '^[a-zA-Z0-9_.:-]+$') {
             $guard = Join-Path $PSScriptRoot 'WatchPcScreen.ps1'
             $stamp = [IO.File]::GetLastWriteTimeUtc($file).Ticks
-            Start-Process powershell.exe -WindowStyle Hidden -ArgumentList @(
+            $null = Start-Process powershell.exe -WindowStyle Hidden -ArgumentList @(
                 '-NoProfile','-ExecutionPolicy','Bypass','-File',('"{0}"' -f $guard),$PID,$Serial,$Options['Identity'],$stamp
             ) -ErrorAction Stop
         }
@@ -279,17 +300,28 @@ function Start-PcScreen {
     $out = Join-Path $env:TEMP "androiddc-$PID.pc-screen.out"
     $err = Join-Path $env:TEMP "androiddc-$PID.pc-screen.err"
     $script:pcScreenLogs = @($out, $err)
+    $meter = $null
+    if (Get-Command Add-SessionMeter -ErrorAction SilentlyContinue) {
+        $meter = Add-SessionMeter $Serial $arguments
+        if ($meter) { $arguments += @("--port=$($meter.AdbPort)","--tunnel-port=$($meter.Port)") }
+    }
     $quoted = @($arguments | ForEach-Object { if ("$_" -match '[\s"]') { '"' + ("$_" -replace '"', '\"') + '"' } else { "$_" } }) -join ' '
     try {
         $process = Start-Process -FilePath $script:scrcpyPath -ArgumentList $quoted -PassThru -NoNewWindow `
             -RedirectStandardOutput $out -RedirectStandardError $err
     } catch {
+        if ($meter) { $meter.Dispose() }
         if ($script:pcScreenPhysical) { $null = Restore-PcScreen -Serial $Serial }
         return [pscustomobject]@{ Ok = $false; Message = 'scrcpy could not be started: ' + $_.Exception.Message }
     }
     $null = $process.Handle
+    if ($meter) { $script:sessionMeters[$process.Id] = $meter }
     $script:pcScreenProcess = $process
     $script:pcScreenSerial = $Serial
+    if ($script:pcScreenPhysical -and $Options['Identity']) {
+        try { [IO.File]::WriteAllText("$file.pid", "$($process.Id)") }
+        catch { Write-Log $_.Exception.Message $colorWarn }
+    }
 
     # a bad option, a locked phone or a busy device makes it quit at once
     $watch = [System.Diagnostics.Stopwatch]::StartNew()
@@ -326,9 +358,15 @@ function Update-PcScreen {
         for ($attempt=0; $attempt -lt 3; $attempt++) {
             if ($attempt) { Wait-Pumped -Milliseconds 220 }
             try {
-                if (Restore-PcScreen -Serial $serial -Defaults) { return 'ended' }
+                $route = $serial
+                if ($attempt -and (Get-Command Get-AlternateDisplayRoute -ErrorAction SilentlyContinue)) {
+                    $alternate = Get-AlternateDisplayRoute $serial
+                    if ($alternate) { $route = $alternate }
+                }
+                if (Restore-PcScreen -Serial $route -Defaults) { return 'ended' }
             } catch { Write-Log $_.Exception.Message $colorWarn }
         }
+        if ($script:pcScreenPhysical -and $serial) { $script:pendingDisplay = Get-PhoneKey $serial }
         Write-Log 'Display restoration unconfirmed. Reconnect and use Reset phone screen.' $colorWarn
         return 'pending'
     } finally {
@@ -357,12 +395,16 @@ function Watch-DisplayWindow {
     if (-not $Serial -or $Serial -notmatch '^[a-zA-Z0-9_.:\[\]-]+$') { return }
     try {
         $path = Join-Path $PSScriptRoot 'WatchPcScreen.ps1'
-        $watch = Start-Process powershell.exe -WindowStyle Hidden -PassThru -ErrorAction Stop -ArgumentList @(
+        $argsList = @(
             '-NoProfile','-ExecutionPolicy','Bypass','-File',('"{0}"' -f $path),
             '-WindowId',$Process.Id,'-Serial',$Serial
         )
-        return $watch
+        $identity = Get-PhoneKey $Serial
+        if ($identity -match '^[a-zA-Z0-9_-]{4,80}$') { $argsList += @('-Identity',$identity) }
+        return Start-Process powershell.exe -WindowStyle Hidden -PassThru -ErrorAction Stop -ArgumentList $argsList
     } catch {
-        Write-Log "Cannot monitor the window. Use Reset phone screen after closing it. $_" $colorWarn
+        if (Get-Command Write-Log -ErrorAction SilentlyContinue) {
+            Write-Log "Cannot monitor the window. Use Reset phone screen after closing it. $_" $colorWarn
+        } else { throw }
     }
 }

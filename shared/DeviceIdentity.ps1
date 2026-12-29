@@ -1,8 +1,10 @@
 $script:phoneIds = @{}
 function Update-PhoneIdentity {
-    param($Serial)
+    param($Serial,$Identity)
     $script:phoneIds.Remove($Serial)
-    $id = (Invoke-DeviceShell -Serial $Serial -CommandArguments @('getprop','ro.serialno')).Text.Trim()
+    $id = if ($PSBoundParameters.ContainsKey('Identity')) { $Identity } else {
+        (Invoke-DeviceShell -Serial $Serial -CommandArguments @('getprop','ro.serialno')).Text.Trim()
+    }
     if ($id -match '^[A-Za-z0-9_-]{4,80}$' -and $id -notmatch '^(unknown|null|0+|0123456789ABCDEF)$') {
         $script:phoneIds[$Serial] = $id
     }

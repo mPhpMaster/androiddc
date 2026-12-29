@@ -5,14 +5,16 @@ function Register-DisplaySession {
     param($Process,$Serial,$Mode,$Launch=$null)
     if ($Process -isnot [Diagnostics.Process] -or $Process.HasExited) { return }
     $script:displaySessions[$Process.Id] = [pscustomobject]@{
-        Process=$Process; Serial=$Serial; Phone=(Get-PhoneKey $Serial); Mode=$Mode; Launch=$Launch
+        Process=$Process; Serial=$Serial; Phone=(Get-PhoneKey $Serial); Mode=$Mode; DisplayMode=(Get-UiLabel $Mode); Launch=$Launch
+        Placed=$false; Traffic='-'; Delay='-'; MeterBytes=0L; MeterTime=[datetime]::UtcNow
         Handle=[IntPtr]::Zero; Title=''; Monitor=''; Elapsed=''; Memory=''; Cpu=''; CpuSample=$Process.TotalProcessorTime.TotalMilliseconds; SampleTime=[datetime]::UtcNow
     }
+    if ($Process.ProcessName -eq 'scrcpy') { Update-SessionLayouts }
 }
 
 function Update-SessionList {
     if (-not (Test-PageShown 'sessions')) { return }
-    $selected = $ui.SessionsList.SelectedItem
+    $selected = @($ui.SessionsList.SelectedItems)
     foreach ($id in @($script:displaySessions.Keys)) {
         $entry = $script:displaySessions[$id]
         try {
@@ -23,6 +25,7 @@ function Update-SessionList {
                 $script:displaySessions.Remove($id)
                 continue
             }
+            Update-SessionMeter $entry
             $entry.Handle = $proc.MainWindowHandle
             $entry.Title = $proc.MainWindowTitle
             $entry.Elapsed = ((Get-Date) - $proc.StartTime).ToString('hh\:mm\:ss')
@@ -39,7 +42,7 @@ function Update-SessionList {
         } catch { $script:displaySessions.Remove($id) }
     }
     $ui.SessionsList.ItemsSource = @($script:displaySessions.Values | Sort-Object Serial,Title)
-    if ($selected) { $ui.SessionsList.SelectedItem = $selected }
+    foreach ($item in $selected) { if ($ui.SessionsList.Items.Contains($item)) { $null = $ui.SessionsList.SelectedItems.Add($item) } }
     if ($ui.SessionsList.SelectedIndex -lt 0 -and $ui.SessionsList.Items.Count) { $ui.SessionsList.SelectedIndex = 0 }
 }
 
@@ -82,7 +85,7 @@ function Invoke-SessionAction {
                 if (-not $route -or $route.State -ne 'device' -or (Get-PhoneKey $entry.Serial) -ne $entry.Phone) { throw 'Original phone unavailable' }
                 if (($entry.Launch -join ' ') -match '(?:^|\s)--record[= ]') { throw 'Choose a new recording file before restarting.' }
                 if (-not $proc.CloseMainWindow() -or -not $proc.WaitForExit(4000)) { throw 'Window is still open' }
-                $new = Start-Process -FilePath $script:scrcpyPath -ArgumentList $entry.Launch -NoNewWindow -PassThru -ErrorAction Stop
+                $new = Start-MeteredScrcpy $entry.Serial $entry.Launch
                 Register-DisplaySession $new $entry.Serial $entry.Mode $entry.Launch
                 $null = Watch-DisplayWindow $new $entry.Serial
                 $script:scrcpyProcesses += $new

@@ -12,6 +12,8 @@ public static class NovaWindow
     private static readonly System.Collections.Generic.Dictionary<IntPtr,int[]> saved =
         new System.Collections.Generic.Dictionary<IntPtr,int[]>();
 
+    [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr window);
+    [DllImport("user32.dll")] public static extern bool IsZoomed(IntPtr window);
     public static int[] Bounds(IntPtr window) {
         Rect r;
         if (!GetWindowRect(window, out r)) throw new InvalidOperationException("Window unavailable");

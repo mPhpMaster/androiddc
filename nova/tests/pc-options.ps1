@@ -68,6 +68,7 @@ if ($serial) {
     $script:pcRetry = 3
     $script:pcScreenTimer = New-Object System.Windows.Threading.DispatcherTimer
     function Invoke-Adb { param($CommandArguments,$TimeoutMs) return @{ ExitCode=0; Text='mock' } }
+    function Get-AlternateDisplayRoute {}
     function Start-PcSession { param($Serial) $script:connected = $Serial }
     Invoke-PcTick
     Say ("reconnect " + (Mark ($script:connected -eq $script:pcScreenSerial)))

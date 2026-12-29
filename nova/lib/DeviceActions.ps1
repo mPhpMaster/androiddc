@@ -24,6 +24,7 @@ function Get-RowAddress {
 
 function Connect-DeviceRow {
     param($Row)
+    $original = Get-PhoneKey $Row.Serial
     if ($Row.Link -eq 'tcp') {
         $target = $Row.Serial
     } else {
@@ -31,6 +32,7 @@ function Connect-DeviceRow {
         $target = "$($ip):5555"
         $existing = Find-DeviceRow $target
         if ($existing -and $existing.State -eq 'device') {
+            if ($original -cne (Get-PhoneKey $existing.Serial)) { throw 'Original phone unavailable' }
             Select-DeviceRow $existing
             Write-Log "Selected the existing wireless connection $target." $colorGood
             return
@@ -43,6 +45,9 @@ function Connect-DeviceRow {
     Update-DeviceList
     $connected = Find-DeviceRow $target
     if ($connected -and $connected.State -eq 'device') {
+        if ($original -ne $Row.Serial -or $Row.Link -eq 'usb') {
+            if ($original -cne (Get-PhoneKey $connected.Serial)) { throw 'Original phone unavailable' }
+        }
         Select-DeviceRow $connected
         Write-Log "Connected to $target." $colorGood
     } else { Write-Log "Could not connect to $target. $($result.Text)" $colorWarn }

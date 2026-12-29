@@ -9,6 +9,14 @@ import java.io.ByteArrayOutputStream;
 
 public final class NovaIcons {
     public static void main(String[] args) throws Exception {
+        if (args.length == 1 && args[0].equals("--clock")) {
+            java.io.BufferedReader input = new java.io.BufferedReader(new java.io.InputStreamReader(System.in));
+            while (input.readLine() != null) {
+                System.out.println(System.nanoTime() / 1000L);
+                System.out.flush();
+            }
+            return;
+        }
         Looper.prepareMainLooper();
         Class<?> type = Class.forName("android.app.ActivityThread");
         Object thread = type.getMethod("systemMain").invoke(null);

@@ -96,7 +96,8 @@ $realSettings = Join-Path $env:APPDATA 'AndroidDC\settings.json'
 $env:ANDROIDDC_NO_SPLASH = '1'
 $env:ANDROIDDC_RUN_KEY = 'HKCU:\Software\AndroidDC-tests\Run'
 $env:ANDROIDDC_AUTOMATION_MUTEX = 'Local\AndroidDC.Automation.tests'
-$program = Get-Content -LiteralPath $source -Raw
+. (Join-Path $root '.github\Read-ClassicSource.ps1')
+$program = Read-ClassicSource $source
 function Read-Report {
     <#
         The report, read in a way that does not shut the test out of it.

@@ -59,6 +59,7 @@
               <StackPanel>
                 <DockPanel Margin="0,0,0,8">
                   <TextBlock Text="AS A PC SCREEN" Style="{StaticResource Caps}"/>
+                  <Button x:Name="MirroringGameControls" Content="Game controls" Margin="6,0,0,0"/>
                   <ComboBox x:Name="MirroringPreset" Width="158" Margin="14,0,0,0" ToolTip="Apply a display preset"/>
                   <Button x:Name="MirroringSessions" Style="{StaticResource Ghost}" Content="Sessions" Margin="8,0"/>
                   <TextBlock x:Name="MirroringPcScreenStatus" Text="Ready" Style="{StaticResource MutedLine}" HorizontalAlignment="Right" TextWrapping="Wrap"/>

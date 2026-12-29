@@ -1,6 +1,8 @@
 function Read-DeviceDensity {
-    param([string]$Serial)
-    $text = (Invoke-DeviceShell -Serial $Serial -CommandArguments @('wm','density')).Text
+    param([string]$Serial,[string]$Text)
+    if (-not $PSBoundParameters.ContainsKey('Text')) {
+        $text = (Invoke-DeviceShell -Serial $Serial -CommandArguments @('wm','density')).Text
+    }
     $original = if ($text -match 'Physical density:\s*(\d+)') { $Matches[1] } else { '?' }
     $custom = if ($text -match 'Override density:\s*(\d+)') { $Matches[1] } else { '' }
     $current = if ($custom) { $custom } else { $original }

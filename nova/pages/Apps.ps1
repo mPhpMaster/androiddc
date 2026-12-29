@@ -204,8 +204,7 @@ function Start-App {
 
             $stdout = Join-Path $env:TEMP ("androiddc-nova-$PID.app-$package.out")
             $stderr = Join-Path $env:TEMP ("androiddc-nova-$PID.app-$package.err")
-            $process = Start-Process -FilePath $script:scrcpyPath -ArgumentList $arguments -PassThru `
-                -WindowStyle Hidden -RedirectStandardOutput $stdout -RedirectStandardError $stderr
+            $process = Start-MeteredScrcpy $serial $arguments $stdout $stderr
             $null = $process.Handle
             Register-DisplaySession $process $serial 'App' $arguments
             $null = Watch-DisplayWindow -Process $process -Serial $serial

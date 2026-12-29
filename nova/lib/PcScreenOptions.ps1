@@ -36,6 +36,10 @@ function Get-PcScreenOptions {
     if (-not $ui.MirroringPcScreenAudio.IsChecked -or $Extra) { $flags += '--no-audio' }
     if ($ui.MirroringPcScreenInput.IsChecked) {
         $flags += '--keyboard=uhid'
+        if (-not $Extra -and $mode -eq 'Mirror' -and $ui.MirroringPreset.SelectedItem -eq 'Gaming') {
+            $game = $script:gameProfiles[(Get-PhoneKey $Serial)]
+            if ($game -and $game.Mouse -match '^[+\-bhsn]{4}(:[+\-bhsn]{4})?$') { $flags += "--mouse-bind=$($game.Mouse)" }
+        }
         if (-not $Extra) {
             $flags += @('--stay-awake','--keep-active')
             if ($ui.MirroringPcScreenDark.IsChecked) { $flags += '--turn-screen-off' }

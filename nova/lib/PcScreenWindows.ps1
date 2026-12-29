@@ -53,7 +53,7 @@ function Start-PcExtra {
         if ($script:pcExtras.ContainsKey($key) -and -not $script:pcExtras[$key].HasExited) { throw 'This app already has a window.' }
         if ($serial -notmatch '^[\w.:\-]+$') { throw 'Unsupported device address.' }
         $argv = @('-s',$serial,"--window-x=$($m.X+32)","--window-y=$($m.Y+32)","--start-app=$($opt.App)") + $opt.Flags
-        $proc = Start-Process -FilePath $script:scrcpyPath -ArgumentList $argv -NoNewWindow -PassThru -ErrorAction Stop
+        $proc = Start-MeteredScrcpy $serial $argv
         Register-DisplaySession $proc $serial 'App' $argv
         $script:pcExtras[$key] = $proc
         $null = Watch-DisplayWindow -Process $proc -Serial $serial
@@ -61,16 +61,6 @@ function Start-PcExtra {
         if ($proc.HasExited) { throw 'App window failed. Check Android support and unlock the phone.' }
         Add-PcRecent
     } catch { Write-Log $_.Exception.Message $colorWarn }
-}
-
-function Get-PcNetworkBytes {
-    $bytes = 0L
-    foreach ($nic in [Net.NetworkInformation.NetworkInterface]::GetAllNetworkInterfaces()) {
-        if ($nic.OperationalStatus -eq 'Up' -and $nic.NetworkInterfaceType -in 'Ethernet','Wireless80211') {
-            try { $bytes += $nic.GetIPv4Statistics().BytesReceived } catch {}
-        }
-    }
-    return $bytes
 }
 
 function Update-PcStats {
@@ -84,9 +74,12 @@ function Update-PcStats {
         } catch {}
     }
     $now = [DateTime]::UtcNow
-    $bytes = Get-PcNetworkBytes
-    $speed = [Math]::Max(0.0,($bytes-$script:pcBytes)*8/1e6/[Math]::Max(0.1,($now-$script:pcTime).TotalSeconds))
     $script:pcTime = $now
-    $script:pcBytes = $bytes
-    $ui.MirroringPcScreenStatus.Text = ("{0} | {1} FPS | $(Get-UiLabel 'PC receive') {2:N1} Mbps" -f (Get-UiLabel $script:pcActive.Mode),$fps,$speed)
+    $entry = $script:displaySessions[$script:pcScreenProcess.Id]
+    $details = ''
+    if ($entry -and $script:sessionMeters.ContainsKey($entry.Process.Id)) {
+        Update-SessionMeter $entry
+        $details = " | $($entry.Traffic) | $($entry.Delay)"
+    }
+    $ui.MirroringPcScreenStatus.Text = "$(Get-UiLabel $script:pcActive.Mode) | $fps FPS$details"
 }

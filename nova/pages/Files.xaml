@@ -130,7 +130,8 @@
       </StackPanel>
       <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,6">
         <Button x:Name="FilesDuplicates" Content="Duplicates" Margin="0,0,6,0"/>
-        <Button x:Name="FilesOtherPhone" Content="Phone to phone"/>
+        <Button x:Name="FilesSync" Content="Folder sync" Margin="0,0,6,0"/>
+        <Button x:Name="FilesOtherPhone"  Content="Phone to phone"/>
       </WrapPanel>
       <ListView x:Name="FilesPcList"  SelectionMode="Extended">
         <ListView.View><GridView>

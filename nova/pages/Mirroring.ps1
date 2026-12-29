@@ -171,8 +171,7 @@ function Start-Scrcpy {
         $stdout = Join-Path $env:TEMP ("androiddc-nova-$PID.scrcpy-$index.out")
         $stderr = Join-Path $env:TEMP ("androiddc-nova-$PID.scrcpy-$index.err")
         try {
-            $process = Start-Process -FilePath $script:scrcpyPath -ArgumentList (ConvertTo-MirroringCommandLine $arguments) -PassThru `
-                -NoNewWindow -RedirectStandardOutput $stdout -RedirectStandardError $stderr
+            $process = Start-MeteredScrcpy $current (ConvertTo-MirroringCommandLine $arguments) $stdout $stderr
         } catch {
             Write-Log "scrcpy could not be started for ${current}: $($_.Exception.Message)" $colorBad
             $index++
@@ -269,6 +268,7 @@ $ui.MirroringPcScreenApp.Text = 'Home screen'
 . (Join-Path $PSScriptRoot '..\lib\PcScreenApps.ps1')
 . (Join-Path $PSScriptRoot '..\lib\PcScreenWindows.ps1')
 $script:pcExtras = @{}
+$ui.MirroringGameControls.Add_Click({ try { Edit-GameControls } catch { Write-Log $_.Exception.Message $colorWarn } })
 $script:pcRetry = 0
 $script:pcStarting = $false
 Initialize-PcOptions

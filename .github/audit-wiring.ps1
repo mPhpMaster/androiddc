@@ -49,17 +49,18 @@ $notVisual = @('ToolTip', 'Timer', 'ContextMenuStrip', 'OpenFileDialog', 'SaveFi
     'FolderBrowserDialog', 'Form', 'ImageList', 'ToolStripSeparator', 'ListViewItem',
     'ColumnHeader', 'MouseEventArgs', 'PaintEventArgs')
 
+. (Join-Path $PSScriptRoot 'Read-ClassicSource.ps1')
 $failed = 0
 foreach ($file in $Path) {
     $errors = $null
-    $tree = [System.Management.Automation.Language.Parser]::ParseFile($file, [ref]$null, [ref]$errors)
+    $text = Read-ClassicSource $file
+    $tree = [System.Management.Automation.Language.Parser]::ParseInput($text, $file, [ref]$null, [ref]$errors)
     $name = Split-Path -Leaf $file
     if (@($errors).Count -gt 0) {
         Write-Host "::error file=$name::$(@($errors).Count) parse error(s) - fix those first"
         $failed++
         continue
     }
-    $text = Get-Content -LiteralPath $file -Raw
 
     # every name bound inside any function, so top level can be told apart
     $local = [System.Collections.Generic.HashSet[string]]::new()

@@ -2,6 +2,18 @@
 
 [← back to the README](README.md)
 
+## 1.12.0
+
+Download **AndroidDC-1.12.0-win64.zip**, extract it to a new folder and open **androiddc-nova.vbs**. The Windows x64 package includes scrcpy 4.1 and gnirehtet 2.5.1. Use **androiddc.vbs** for the classic window.
+
+### What's new
+
+- **Display recovery** restores saved phone settings after closing the window. With reconnect enabled, PC screen can resume through another verified connection to the same phone.
+- **Sessions** adds window groups, layouts and optional bandwidth monitoring with estimated frame arrival rates.
+- **Controls** adds keyboard shortcuts, game controls, launch shortcuts and notification replies through the Android notification shade.
+- **Files** supports resumable transfers from 4 MiB and optional folder sync every five minutes while Nova runs. Sync copies new files only.
+- **Nova** improves Arabic labels, device controls and background device checks. The classic window now loads its features from separate modules.
+
 ## 1.11.0
 
 Download **AndroidDC-1.11.0-win64.zip**, extract it to a new folder and open **androiddc-nova.vbs**. The Windows x64 package includes scrcpy 4.1 and gnirehtet 2.5.1. Use **androiddc.vbs** for the classic window.

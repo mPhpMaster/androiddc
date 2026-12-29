@@ -30,7 +30,7 @@ function Get-PcScreenAppValue {
 
 function Update-PcScreenButtons {
     $on = Test-PcScreenRunning
-    $ui.MirroringPcScreenStart.IsEnabled = -not ($on -or $script:pcStarting -or $script:pcRetry)
+    $ui.MirroringPcScreenStart.IsEnabled = -not ($on -or $script:pcStarting -or $script:pcRetry -or $script:pcRestoring)
     $ui.MirroringPcScreenStop.IsEnabled = $on -or $script:pcRetry
     $ui.MirroringPcScreenRestart.IsEnabled = $on
     $ui.MirroringPcScreenMove.IsEnabled = $on
@@ -38,7 +38,7 @@ function Update-PcScreenButtons {
 }
 
 function Start-PcScreenMirror {
-    if ($script:pcStarting -or (Test-PcScreenRunning)) { return }
+    if ($script:pcStarting -or $script:pcRestoring -or $script:pcRetry -or (Test-PcScreenRunning)) { return }
     $serial = Get-TargetSerial
     if (-not $serial) { return }
     Select-PcProfile
@@ -56,7 +56,7 @@ function Start-PcScreenMirror {
         $opt.Identity = $script:pcIdentity
         $script:pcTarget = $monitor
         $script:pcActive = $opt
-        $script:pcAuto = $ui.MirroringPcScreenReconnect.IsChecked -and $serial -match ':\d+$' -and $script:pcIdentity -match '^[a-zA-Z0-9_-]+$'
+        $script:pcAuto = $ui.MirroringPcScreenReconnect.IsChecked -and $script:pcIdentity -match '^[a-zA-Z0-9_-]+$'
         Save-PcPreferences
         Start-PcSession $serial
         Add-PcRecent
@@ -76,9 +76,12 @@ function Start-PcSession {
     $result = Start-PcScreen -Serial $Serial -Monitor $script:pcTarget -Density $opt.Density -App $opt.App -Options $opt
     if (-not $result.Ok) { throw $result.Message }
     Register-DisplaySession $script:pcScreenProcess $Serial $opt.Mode
+    if ($opt.Mode -eq 'Mirror' -and $ui.MirroringPreset.SelectedItem -eq 'Gaming' -and $opt.Flags -notcontains '--no-control') {
+        try { Start-GameKeys $script:pcScreenProcess $Serial $script:gameProfiles[(Get-PhoneKey $Serial)] }
+        catch { Write-Log $_.Exception.Message $colorWarn }
+    }
     Write-Log $result.Message $colorGood
     $script:pcTime = [DateTime]::UtcNow
-    $script:pcBytes = Get-PcNetworkBytes
     $ui.MirroringPcScreenStatus.Text = "$(Get-UiLabel Connected) | $($opt.Rate)"
     if (-not $script:pcScreenTimer) {
         $script:pcScreenTimer = New-Object System.Windows.Threading.DispatcherTimer
@@ -99,22 +102,32 @@ function Invoke-PcTick {
     try {
         if ($script:pcRetry) {
             $script:pcRetry--
-            $null = Invoke-Adb -CommandArguments @('connect',$serial) -TimeoutMs 3000
+            $fallback = Get-AlternateDisplayRoute $serial
+            if ($fallback) { $serial = $fallback }
+            elseif ($serial -match ':\d+$') { $null = Invoke-Adb -CommandArguments @('connect',$serial) -TimeoutMs 3000 }
             $id = Invoke-Adb -CommandArguments @('-s',$serial,'shell','getprop','ro.serialno') -TimeoutMs 3000
             if ($id.ExitCode -eq 0 -and $id.Text.Trim() -eq $script:pcIdentity -and $script:pcRetry) {
                 $script:pcRetry = 0
+                if ($serial -ne $script:pcScreenSerial) {
+                    Update-DeviceList
+                    $row = Find-DeviceRow $serial
+                    if (-not $row -or (Get-PhoneKey $serial) -cne $script:pcIdentity) { throw 'Original phone unavailable' }
+                    Select-DeviceRow $row
+                }
                 Start-PcSession $serial
             } elseif (-not $script:pcRetry) { $ui.MirroringPcScreenStatus.Text = Get-UiLabel 'Disconnected' }
             return
         }
-        $normalExit = $script:pcScreenProcess -and $script:pcScreenProcess.HasExited -and $script:pcScreenProcess.ExitCode -eq 0
+        $lost = $script:pcAuto -and $script:pcScreenProcess -and $script:pcScreenProcess.HasExited -and (Test-PcTransportLost)
+        $normalExit = $script:pcScreenProcess -and $script:pcScreenProcess.HasExited -and $script:pcScreenProcess.ExitCode -eq 0 -and -not $lost
         $status = Update-PcScreen
         if ($status -eq 'on') { Update-PcStats; return }
         $ui.MirroringPcScreenStatus.Text = if ($status -eq 'pending') { Get-UiLabel 'Reconnect and reset phone screen' } else { Get-UiLabel 'Ready' }
         if ($script:pcAuto -and -not $normalExit) {
             $state = Invoke-Adb -CommandArguments @('-s',$serial,'get-state') -TimeoutMs 3000
-            if (-not $state.ExitCode -and $state.Text.Trim() -eq 'device') { return }
+            if (-not $lost -and -not $state.ExitCode -and $state.Text.Trim() -eq 'device') { return }
             $script:pcRetry = 16
+            $script:pcTime = [datetime]::MinValue
             $ui.MirroringPcScreenStatus.Text = Get-UiLabel 'Reconnecting...'
         }
     } catch { Write-Log $_.Exception.Message $colorWarn }
@@ -155,4 +168,27 @@ function Reset-PcScreenPhone {
     }
     $ui.MirroringPcScreenStatus.Text = Get-UiLabel 'Display restored'
     Write-Log "$serial display restored." $colorGood
+}
+
+function Get-AlternateDisplayRoute {
+    param($Serial)
+    if (-not $script:pcIdentity) { return }
+    foreach ($row in @(Get-AdbDevices)) {
+        if ($row.State -ne 'device' -or $row.Serial -eq $Serial) { continue }
+        $id = Invoke-Adb -CommandArguments @('-s',$row.Serial,'shell','getprop','ro.serialno') -TimeoutMs 2000
+        if (-not $id.ExitCode -and $id.Text.Trim() -ceq $script:pcIdentity) {
+            $script:phoneIds[$row.Serial] = $script:pcIdentity
+            return $row.Serial
+        }
+    }
+}
+
+function Test-PcTransportLost {
+    if (-not (Get-Variable pcScreenLogs -Scope Script -ErrorAction SilentlyContinue)) { return $false }
+    foreach ($path in $script:pcScreenLogs) {
+        if (-not [IO.File]::Exists($path)) { continue }
+        $tail = Get-Content -LiteralPath $path -Tail 12 -ErrorAction SilentlyContinue
+        if ($tail -match '^(?:WARN|ERROR): Device disconnected\b') { return $true }
+    }
+    return $false
 }

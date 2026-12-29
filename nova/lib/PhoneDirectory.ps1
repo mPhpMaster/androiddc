@@ -64,6 +64,7 @@ function Invoke-PhoneDirectory {
             $answer = Show-InputDialog -Title 'Device name' -Fields @('Name on this PC') -Values @($record.Name)
             if ($answer -and $answer[0].Trim()) { $record.Name = $answer[0].Trim() }
         }
+        'Appearance' { try { Edit-PhoneAppearance $record } catch { Write-Log $_.Exception.Message $colorWarn; return } }
         'Favorite' { $record.Favorite = -not $record.Favorite }
         'Usb' { $record.Preferred = 'USB' }
         'Tcp' { $record.Preferred = 'Wi-Fi' }
@@ -87,4 +88,63 @@ function Invoke-PhoneDirectory {
     }
     Save-Settings
     Update-PhoneDirectory
+    Update-DeviceHeader
+}
+
+function Edit-PhoneAppearance {
+    param($Record)
+    $action = Show-Choice -Title 'Photo and color' -Choices @('Choose photo','Choose color','Reset')
+    if (-not $action) { return }
+    foreach ($name in 'Photo','Color') {
+        if (-not $Record.PSObject.Properties[$name]) { Add-Member -InputObject $Record -NotePropertyName $name -NotePropertyValue '' }
+    }
+    if ($action -eq 'Reset') { $Record.Photo = ''; $Record.Color = ''; return }
+    if ($action -eq 'Choose color') {
+        $dialog = [Windows.Forms.ColorDialog]::new()
+        try {
+            if ($dialog.ShowDialog() -eq 'OK') { $Record.Color = [Drawing.ColorTranslator]::ToHtml($dialog.Color) }
+        } finally { $dialog.Dispose() }
+        return
+    }
+    $file = @(Select-OpenFiles -Filter 'Images|*.jpg;*.jpeg;*.png;*.bmp')
+    if (-not $file.Count) { return }
+    $image = [Windows.Media.Imaging.BitmapImage]::new()
+    $image.BeginInit()
+    $image.UriSource = [uri]$file[0]
+    $image.DecodePixelWidth = 96
+    $image.CacheOption = 'OnLoad'
+    $image.EndInit()
+    $encoder = [Windows.Media.Imaging.PngBitmapEncoder]::new()
+    $encoder.Frames.Add([Windows.Media.Imaging.BitmapFrame]::Create($image))
+    $buffer = [IO.MemoryStream]::new()
+    try { $encoder.Save($buffer); $Record.Photo = [Convert]::ToBase64String($buffer.ToArray()) }
+    finally { $buffer.Dispose() }
+}
+
+function Set-DeviceAvatar {
+    param($Device)
+    if (-not (Get-Variable directory -Scope Script -ErrorAction SilentlyContinue)) { return $false }
+    $record = $script:directory[(Get-PhoneKey $Device.Serial)]
+    if (-not $record) { return $false }
+    $photo = $record.PSObject.Properties['Photo']
+    $color = $record.PSObject.Properties['Color']
+    if (-not ($photo -and $photo.Value) -and -not ($color -and $color.Value)) { return $false }
+    try {
+        $ui.DeviceMarkBox.Background = Get-Resource Brand
+        if ($color -and $color.Value) {
+            $ui.DeviceMarkBox.Background = [Windows.Media.BrushConverter]::new().ConvertFromString($color.Value)
+        }
+        $ui.DeviceMarkGlyph.Visibility = 'Collapsed'
+        $ui.DeviceMarkLetter.Text = $record.Name.Substring(0,1)
+        $ui.DeviceMarkLetter.Visibility = 'Visible'
+        if ($photo -and $photo.Value) {
+            $image = ConvertTo-AppIcon ([Convert]::FromBase64String($photo.Value))
+            $brush = [Windows.Media.ImageBrush]::new($image)
+            $brush.Stretch = 'UniformToFill'
+            $ui.DeviceMarkBox.Background = $brush
+            $ui.DeviceMarkLetter.Visibility = 'Collapsed'
+        }
+        $ui.DeviceMarkBox.ToolTip = $record.Name
+        return $true
+    } catch { return $false }
 }

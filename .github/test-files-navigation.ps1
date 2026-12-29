@@ -2,10 +2,12 @@
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 $root = Split-Path -Parent $PSScriptRoot
+. (Join-Path $PSScriptRoot 'Read-ClassicSource.ps1')
 foreach ($source in @('androiddc.ps1', 'nova/pages/Files.ps1')) {
     & {
         $tokens = $null; $errors = $null
-        $ast = [Management.Automation.Language.Parser]::ParseFile((Join-Path $root $source), [ref]$tokens, [ref]$errors)
+        $code = Read-ClassicSource (Join-Path $root $source)
+        $ast = [Management.Automation.Language.Parser]::ParseInput($code, [ref]$tokens, [ref]$errors)
         if ($errors) { throw "$source does not parse" }
         foreach ($name in @('Update-FileList', 'Open-FileEntry', 'Join-DevicePath')) {
             $node = $ast.Find({ param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq $name }, $true)

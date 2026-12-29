@@ -60,7 +60,7 @@ list the rules you have set.
 Several devices can be connected at once; most actions apply to everything selected in the
 device list. Every list also carries its own actions on the right mouse button.
 
-## AndroidDC 1.11.0
+## AndroidDC 1.12.0
 
 Download the [Windows x64 package](https://github.com/mPhpMaster/androiddc/releases/latest)
 and run `androiddc-nova.vbs` after extraction. Press Ctrl+K to search pages, open Appearance
@@ -90,7 +90,7 @@ to the Start menu and opens Nova. No administrator rights; run the same line aga
 & ([scriptblock]::Create((irm https://raw.githubusercontent.com/mPhpMaster/androiddc/main/install.ps1))) -Destination D:\AndroidDC
 ```
 
-`-NoStartMenu`, `-NoStart`, `-Classic` (open the classic window instead) and `-Version v1.11.0`
+`-NoStartMenu`, `-NoStart`, `-Classic` (open the classic window instead) and `-Version v1.12.0`
 work the same way.
 
 ## Getting started

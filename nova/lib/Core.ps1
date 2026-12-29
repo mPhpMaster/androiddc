@@ -10,7 +10,7 @@
 #>
 
 $script:appName = 'AndroidDC Nova'
-$script:appVersion = '1.11.0'
+$script:appVersion = '1.12.0'
 $script:packageName = 'com.genymobile.gnirehtet'
 # its own file: the WinForms AndroidDC keeps settings.json, and neither must
 # overwrite the other's keys
@@ -344,9 +344,11 @@ function Get-SignalInfo {
     param([string]$Serial)
 
     $info = [PSCustomObject]@{ Operator = ''; Network = ''; Level = $null; Dbm = $null; NoSim = $false; Line = '' }
-    $info.Operator = (Invoke-DeviceShell -Serial $Serial -CommandArguments @('getprop', 'gsm.operator.alpha')).Text.Trim()
-    $info.Network = (Invoke-DeviceShell -Serial $Serial -CommandArguments @('getprop', 'gsm.network.type')).Text.Trim()
-    $sim = (Invoke-DeviceShell -Serial $Serial -CommandArguments @('getprop', 'gsm.sim.state')).Text.Trim()
+    $props = (Invoke-DeviceShell -Serial $Serial -CommandArguments @(
+        'echo OP=$(getprop gsm.operator.alpha); echo NET=$(getprop gsm.network.type); echo SIM=$(getprop gsm.sim.state)')).Text
+    if ($props -match '(?m)^OP=([^\r\n]*)') { $info.Operator = $Matches[1].Trim() }
+    if ($props -match '(?m)^NET=([^\r\n]*)') { $info.Network = $Matches[1].Trim() }
+    $sim = if ($props -match '(?m)^SIM=([^\r\n]*)') { $Matches[1].Trim() } else { '' }
 
     if (-not $sim -or $sim -match 'ABSENT|UNKNOWN' -and -not $info.Operator) {
         $info.NoSim = $true
@@ -389,7 +391,7 @@ function Get-DeviceScreenState {
     $state = [PSCustomObject]@{ Locked = $null; ScreenOn = $null }
 
     # the trust dump lists every user; only the current one matters
-    $trust = (Invoke-DeviceShell -Serial $Serial -CommandArguments @('dumpsys', 'trust')).Text
+    $trust = (Invoke-DeviceShell -Serial $Serial -CommandArguments @('dumpsys trust; dumpsys display | grep -m1 mScreenState; dumpsys power | grep -m1 mWakefulness=')).Text
     foreach ($line in ($trust -split "`r?`n")) {
         if ($line -match '\(current\)' -and $line -match 'deviceLocked=(\d)') {
             $state.Locked = ($Matches[1] -eq '1')
@@ -398,11 +400,11 @@ function Get-DeviceScreenState {
     }
     if ($null -eq $state.Locked -and $trust -match 'deviceLocked=(\d)') { $state.Locked = ($Matches[1] -eq '1') }
 
-    $display = (Invoke-DeviceShell -Serial $Serial -CommandArguments @('dumpsys display | grep -m1 mScreenState')).Text
+    $display = $trust
     if ($display -match 'mScreenState=(\w+)') {
         $state.ScreenOn = ($Matches[1] -eq 'ON')
     } else {
-        $power = (Invoke-DeviceShell -Serial $Serial -CommandArguments @('dumpsys power | grep -m1 mWakefulness=')).Text
+        $power = $trust
         if ($power -match 'mWakefulness=(\w+)') { $state.ScreenOn = ($Matches[1] -eq 'Awake') }
     }
     return $state

@@ -105,6 +105,12 @@ function Get-TargetSerial {
 
 function Update-DeviceList {
     $previous = @($ui.DeviceList.SelectedItems | ForEach-Object { $_.Serial })
+    if (-not $previous.Count -and (Get-Variable lastPhoneSelection -Scope Script -ErrorAction SilentlyContinue)) {
+        $previous = @($script:lastPhoneSelection)
+    }
+    $selectedIds = @($previous | ForEach-Object { Get-PhoneKey $_ })
+    $previousIds = @{}
+    foreach ($route in $previous) { $previousIds[$route] = Get-PhoneKey $route }
     $found = @(Get-AdbDevices)
     $script:deviceSignature = Get-DeviceSignature -Devices $found
     $script:devicesReadOnce = $true
@@ -125,18 +131,19 @@ function Update-DeviceList {
             # rather than "23108RN04Y"); the model code otherwise
             # the name and the make in one trip: a model code like 23108RN04Y
             # says nothing about either
-            $said = @((Invoke-DeviceShell -Serial $device.Serial -CommandArguments @(
-                'getprop ro.product.marketname; getprop ro.product.vendor.marketname; ' +
-                'getprop ro.product.manufacturer')).Lines | ForEach-Object { "$_".Trim() })
+            $query = 'getprop ro.product.marketname; getprop ro.product.vendor.marketname; getprop ro.product.manufacturer; ' +
+                'echo RELEASE=$(getprop ro.build.version.release); echo SERIAL=$(getprop ro.serialno); wm density; pm list packages ' + $script:packageName
+            $check = Invoke-DeviceShell -Serial $device.Serial -CommandArguments @($query)
+            $said = @($check.Text -split '\r?\n' | ForEach-Object { "$_".Trim() })
+            if ($said.Count -lt 2) { $said += @('','') }
             $market = @(@($said)[0..1] | Where-Object { $_ }) | Select-Object -First 1
             if ($market) { $name = $market }
-            if (@($said).Count -gt 2) { $maker = "$(@($said)[2])" }
-            $check = Invoke-DeviceShell -Serial $device.Serial -CommandArguments @('pm', 'list', 'packages', $script:packageName)
+            if ($said.Count -gt 2) { $maker = $said[2] }
             $installed = if ($check.Text -match [regex]::Escape("package:$script:packageName")) { 'yes' } else { 'no' }
-            $release = (Invoke-DeviceShell -Serial $device.Serial -CommandArguments @('getprop', 'ro.build.version.release')).Text.Trim()
-            if (-not $release) { $release = '-' }
-            Update-PhoneIdentity $device.Serial
-            $density = Read-DeviceDensity $device.Serial
+            if ($check.Text -match '(?m)^RELEASE=(\S+)') { $release = $Matches[1] }
+            $id = if ($check.Text -match '(?m)^SERIAL=(\S+)') { $Matches[1] } else { '' }
+            Update-PhoneIdentity $device.Serial -Identity $id
+            $density = Read-DeviceDensity $device.Serial -Text $check.Text
         }
         $rows += [PSCustomObject]@{
             Serial = $device.Serial; Link = $device.Link; Model = $name
@@ -148,13 +155,39 @@ function Update-DeviceList {
     $script:deviceRows.Clear()
     foreach ($row in $rows) { $script:deviceRows.Add($row) }
     $null = Get-PhoneDirectory
-    foreach ($row in $script:deviceRows) {
-        if ($previous -contains $row.Serial) { $null = $ui.DeviceList.SelectedItems.Add($row) }
+    if ((Get-Variable pendingDisplay -Scope Script -ErrorAction SilentlyContinue) -and $script:pendingDisplay -and -not $script:pcRestoring -and -not (Test-PcScreenRunning)) {
+        foreach ($row in $script:deviceRows) {
+            if ($row.State -ne 'device' -or (Get-PhoneKey $row.Serial) -cne $script:pendingDisplay) { continue }
+            if (Restore-PcScreen -Serial $row.Serial) {
+                $script:pendingDisplay = ''
+                Write-Log 'Display restored' $colorGood
+            }
+            break
+        }
     }
-    if ($ui.DeviceList.SelectedItems.Count -eq 0 -and $script:deviceRows.Count -gt 0) { $ui.DeviceList.SelectedIndex = 0 }
+    foreach ($row in $script:deviceRows) {
+        if ($previous -contains $row.Serial -and $previousIds[$row.Serial] -ceq (Get-PhoneKey $row.Serial)) { $null = $ui.DeviceList.SelectedItems.Add($row) }
+    }
+    foreach ($id in $selectedIds) {
+        if (@($ui.DeviceList.SelectedItems | Where-Object { (Get-PhoneKey $_.Serial) -ceq $id -and $_.State -eq 'device' }).Count) { continue }
+        $replacement = $script:deviceRows | Where-Object { $_.State -eq 'device' -and (Get-PhoneKey $_.Serial) -ceq $id } | Select-Object -First 1
+        if ($replacement) {
+            foreach ($old in @($ui.DeviceList.SelectedItems)) {
+                if ((Get-PhoneKey $old.Serial) -ceq $id) { $ui.DeviceList.SelectedItems.Remove($old) }
+            }
+            $null = $ui.DeviceList.SelectedItems.Add($replacement)
+        }
+    }
+    if ($ui.DeviceList.SelectedItems.Count -eq 0 -and $script:deviceRows.Count -gt 0 -and -not $previous.Count) {
+        $preferred = Get-PhoneDirectory | Where-Object { $_.Active } | Sort-Object @{Expression='Favorite';Descending=$true},Name | Select-Object -First 1
+        if ($preferred) { $ui.DeviceList.SelectedItem = $preferred.Active } else { $ui.DeviceList.SelectedIndex = 0 }
+    }
 
+    $script:lastPhoneSelection = @(if ($ui.DeviceList.SelectedItems.Count) {
+        @($ui.DeviceList.SelectedItems | ForEach-Object { $_.Serial })
+    } else { $previous })
     $ready = @($script:deviceRows | Where-Object { $_.State -eq 'device' }).Count
-    $ui.SideDevices.Text = if ($script:deviceRows.Count -eq $ready) { "$ready" } else { "$ready of $($script:deviceRows.Count)" }
+    $ui.SideDevices.Text = if ($script:deviceRows.Count -eq $ready) { "$ready" } else { "$ready $(Get-UiLabel of) $($script:deviceRows.Count)" }
     if ($script:deviceRows.Count -eq 0) {
         Write-Log 'No device detected. Plug the phone in, enable USB debugging and accept the RSA prompt.' $colorWarn
         Update-DeviceHeader
@@ -187,6 +220,7 @@ function Update-DeviceMark {
     param($Device)
 
     $make = $null
+    if ($Device -and (Set-DeviceAvatar $Device)) { return }
     if ($Device -and (Get-Command Get-DeviceMake -ErrorAction SilentlyContinue)) {
         $maker = $(if ($Device.PSObject.Properties['Maker']) { "$($Device.Maker)" } else { '' })
         $make = Get-DeviceMake -Model "$($Device.Model)" -Serial "$($Device.Serial)" -Maker $maker
@@ -305,11 +339,11 @@ function Update-DeviceStatus {
     $batteryText = "$level  $(Get-UiLabel $battery.Status)"
     $tone = if ($null -ne $battery.Level -and $battery.Level -le 15 -and $battery.Status -ne 'charging') { 'warn' } else { 'plain' }
     Set-StatusPill $ui.PillBattery $ui.PillBatteryText $batteryText $tone
-    $ui.PillBattery.ToolTip = $battery.Line
+    $ui.PillBattery.ToolTip = if ($script:arabicText.Count) { $batteryText + " $($battery.Temperature) C" } else { $battery.Line }
 
     $signalText = if ($signal.NoSim) { 'no SIM' } elseif ($null -ne $signal.Level) { "$($signal.Network -replace ',.*$', '')  $($signal.Level)/4" } else { 'signal unknown' }
     Set-StatusPill $ui.PillSignal $ui.PillSignalText $signalText 'plain'
-    $ui.PillSignal.ToolTip = $signal.Line
+    $ui.PillSignal.ToolTip = if ($script:arabicText.Count) { Get-UiLabel $signalText } else { $signal.Line }
 
     $screenWords = @()
     if ($null -ne $screen.ScreenOn) { $screenWords += $(if ($screen.ScreenOn) { 'screen on' } else { 'screen off' }) }

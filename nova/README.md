@@ -21,11 +21,35 @@ navigation closes this one and opens that one, and the classic window's **Open N
 does the reverse. If a tool is missing, the program offers to fetch it with the project's
 `get-upstream.ps1` from the official releases.
 
+## Sessions, transfers and shortcuts
+
+* **Devices** groups verified USB and Wi-Fi routes by phone. Choose **Photo and color** to
+  customize the device card. When a selected route disappears, Nova looks for the same phone.
+* **Mirroring** offers automatic reconnection. A physical PC screen records its original settings
+  by phone identity. Closing a secondary window leaves the main screen alone. The recovery process
+  can use another verified route if the original connection drops.
+* **Sessions** remembers normal window positions and sizes. Select multiple rows to save a group
+  of mirror and app windows. Open a group to launch them again on available phones.
+* **Measure new sessions** counts bytes in the local stream and estimates video frame arrival
+  from phone timestamps. The estimate includes clock uncertainty and ends before decoding and
+  rendering. A dash indicates unavailable data. Closing Nova ends measured streams.
+* **Game controls** accepts scrcpy mouse bindings and function-key taps in Android pixels.
+  For example, enter `F1=500,300; F2=700,400` and select Gaming. Taps require the active mirror.
+* **Files** resumes interrupted transfers of at least 4 MiB when the same source and target
+  are selected again. Folder sync runs every five minutes while Nova is open. It copies new
+  files in the selected direction in the two chosen folders. It skips existing names and
+  subfolders. Choose Off to stop synchronization for that phone.
+* **Ctrl+K** opens the quick launcher. **Global shortcuts** enables Ctrl+Alt+K for the launcher,
+  Ctrl+Alt+M for mirroring and Ctrl+Alt+S for sessions. **Notifications** opens the Android
+  notification shade in a mirror. Use the reply action when the app provides one.
+* **Apps** creates desktop shortcuts that check the phone identity and try its saved IP
+  address if the original connection is unavailable.
+
 ## The window
 
-* **Side navigation** - the pages, grouped: *Workspace* (Overview, Screen, Mirroring, Apps,
+* **Side navigation** - the pages, grouped: *Workspace* (Overview, Devices, Sessions, Screen, Mirroring, Apps,
   Files, FTP, Camera & mic), *Personal* (Messages, Contacts), *Connect* (Tethering, Radios) and
-  *System* (Tools, Running, Users, Shell, Automation). `Ctrl`+`1`...`9` open the first nine.
+  *System* (Tools, Running, Users, Shell, Automation, Backup). `Ctrl`+`1`...`9` open the first nine.
 * **Automation** - start with Windows, minimized, and what a given phone does each time it is
   plugged in. The rules and the start-up entry are the classic window's too
   (`..\shared\Automation.ps1`, `%APPDATA%\AndroidDC\automation.json`); see the user guide's

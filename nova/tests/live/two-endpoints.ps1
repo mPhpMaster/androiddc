@@ -1,5 +1,6 @@
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot '..\..\lib\FileWorkspace.ps1')
+$script:phoneIds = @{}
 function Get-TargetSerial { 'first' }
 function Get-PhoneKey { param($Serial) $Serial }
 function Get-SelectedFiles { @{Name='test.txt';Path='/sdcard/test.txt';IsDirectory=$false} }
@@ -18,7 +19,7 @@ function Invoke-DeviceCommand {param($Serial,$Arguments) if ($Serial -ne 'second
 function Quote-DeviceArgument { param($Path) $Path }
 function Invoke-DeviceShell {
     param($Serial,$CommandArguments)
-    if ($Serial -ne 'second' -or $CommandArguments[0] -notmatch 'mv -f .+\.part /sdcard/Download/AndroidDC-.+/test\.txt$') { throw 'Bad destination' }
+    if ($Serial -ne 'second' -or $CommandArguments[0] -notmatch 'mv -f .+\.part /sdcard/Download/AndroidDC-.+/test\.txt && test ! -e ') { throw 'Bad destination' }
     $script:published = $true
     @{ExitCode=0}
 }

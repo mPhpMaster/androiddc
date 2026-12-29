@@ -83,6 +83,7 @@ function Initialize-FileWorkspace {
         if ($file -and $file.PSIsContainer) { $ui.FilesLocal.Text = $file.FullName; Update-LocalPane }
     })
     $ui.FilesPcSend.Add_Click({ Send-PaneSelection @($ui.FilesPcList.SelectedItems | ForEach-Object { $_.FullName }) })
+    $ui.FilesSync.Add_Click({ try { Set-FolderSync } catch { Write-Log $_.Exception.Message $colorWarn } })
     $ui.FilesDuplicates.Add_Click({ Find-PhoneDuplicates })
     $ui.FilesOtherPhone.Add_Click({ Copy-BetweenPhones })
     $ui.FilesCompare.Add_Click({ Compare-FilePanes })
@@ -92,34 +93,47 @@ function Initialize-FileWorkspace {
     $ui.FilesList.Add_Drop({ param($sender,$e) Send-PaneSelection @($e.Data.GetData([Windows.DataFormats]::FileDrop)) })
 }
 
+. (Join-Path $PSScriptRoot 'ResumableTransfer.ps1')
 function Invoke-FileTransfer {
-    param($Serial,$Direction,$Source,$Target,$Size,$Caption,[switch]$Directory)
+    param($Serial,$Direction,$Source,$Target,$Size,$Caption,[switch]$Directory,[switch]$NoReplace)
     while ($script:queuePaused -and -not $script:transferCancelled) { Wait-Pumped -Milliseconds 120 }
     if ($script:transferCancelled) { return @{Ok=$false;Cancelled=$true;Text='Cancelled'} }
     if ($Directory) { return Invoke-TransferProcess $Serial $Direction $Source $Target $Size $Caption }
     $temp = "$Target.$([guid]::NewGuid().ToString('N')).part"
     $pull = $Direction -eq 'pull'
+    $part = Get-TransferPart $Serial $Direction $Source $Target $Size
+    $retain = $false
+    if ($part) { $temp = $part.Path; $retain = $true }
     try {
-        $result = Invoke-TransferProcess $Serial $Direction $Source $temp $Size $Caption
+        if ($part -and $part.Length -gt 0 -and $part.Length -le $Size) {
+            $result = Resume-TransferPart $Serial $Direction $Source $part $Size $Caption
+        } else {
+            $result = Invoke-TransferProcess $Serial $Direction $Source $temp $Size $Caption
+        }
+        if ($result.Cancelled) { $retain = $false }
         if (-not $result.Ok) { return $result }
         $remote = if ($pull) { $Source } else { $temp }
         $local = if ($pull) { $temp } else { $Source }
-        if (-not (Test-TransferCopy $Serial $remote $local)) { throw 'Copy did not pass verification.' }
+        if (-not (Test-TransferCopy $Serial $remote $local)) {
+            if ($part -and $part.Length -gt 0) { $retain = $false }
+            throw 'Copy did not pass verification.' }
         if ($pull) {
-            if ([IO.File]::Exists($Target)) { [IO.File]::Replace($temp,$Target,"$temp.previous")
+            if ($NoReplace) { [IO.File]::Move($temp,$Target) }
+            elseif ([IO.File]::Exists($Target)) { [IO.File]::Replace($temp,$Target,"$temp.previous")
                 [IO.File]::Delete("$temp.previous") }
             else { [IO.File]::Move($temp,$Target) }
         } else {
             $dest = Quote-DeviceArgument $Target
             $src = Quote-DeviceArgument $temp
-            $move = Invoke-DeviceShell -Serial $Serial -CommandArguments @("test ! -d $dest && mv -f $src $dest")
+            $mode = if ($NoReplace) { '-n' } else { '-f' }
+            $move = Invoke-DeviceShell -Serial $Serial -CommandArguments @("test ! -d $dest && mv $mode $src $dest && test ! -e $src")
             if ($move.ExitCode) { throw "Could not save $Target" }
         }
         return $result
     } catch { return @{Ok=$false;Cancelled=$false;Text=$_.Exception.Message} }
     finally {
-        if ($pull) { if ([IO.File]::Exists($temp)) { [IO.File]::Delete($temp) } }
-        else { $null = Invoke-DeviceCommand -Serial $Serial -Arguments @('rm','-f',$temp) }
+        if (-not $retain -and $pull) { if ([IO.File]::Exists($temp)) { [IO.File]::Delete($temp) } }
+        elseif (-not $retain) { $null = Invoke-DeviceCommand -Serial $Serial -Arguments @('rm','-f',$temp) }
     }
 }
 

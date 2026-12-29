@@ -124,6 +124,8 @@ $script:keepWindowPlace = -not $OffScreen
 Update-Splash -Text 'Building the window ...' -Percent 25
 . (Join-Path $scriptRoot 'lib\Experience.ps1')
 . (Join-Path $scriptRoot 'lib\ReleaseManager.ps1')
+. (Join-Path $scriptRoot 'lib\Hotkeys.ps1')
+. (Join-Path $scriptRoot 'lib\GameControls.ps1')
 Initialize-Ui
 $ui.SideQuick.Add_Click({ Show-QuickLauncher })
 . (Join-Path $scriptRoot 'lib\HeaderShortcuts.ps1')
@@ -133,8 +135,12 @@ $ui.SideQuick.Add_Click({ Show-QuickLauncher })
 # The pages, in the order the side navigation lists them within each section.
 # A page that is not written yet is simply not there.
  . (Join-Path $scriptRoot 'lib\PhoneDirectory.ps1')
+. (Join-Path $scriptRoot 'lib\FolderSync.ps1')
 . (Join-Path $scriptRoot 'lib\BackupSchedules.ps1')
 . (Join-Path $scriptRoot 'lib\RuleEvents.ps1')
+. (Join-Path $scriptRoot 'lib\SessionGroups.ps1')
+. (Join-Path $scriptRoot 'lib\SessionLayout.ps1')
+. (Join-Path $scriptRoot 'lib\SessionMetrics.ps1')
 . (Join-Path $scriptRoot 'lib\DisplaySessions.ps1')
 $pageList = @('Overview', 'Devices', 'Sessions', 'Screen', 'Mirroring', 'Apps', 'Files', 'Ftp', 'Clipboard', 'Media',
     'Messages', 'Contacts', 'Tethering', 'Radios', 'Tools', 'Running', 'Users', 'Shell', 'Automation', 'Backup')
@@ -270,7 +276,7 @@ $script:window.Add_ContentRendered({
     if (-not $opening -and $script:pages.Count -gt 0) { $opening = $script:pages[0] }
     if ($opening) { Show-Page -Page $opening }
     $script:pageSaveReady = $true
-    if (-not $TestScript -and -not $OffScreen) { Invoke-NovaUpdate -Automatic }
+    if (-not $TestScript -and -not $OffScreen) { Set-NovaHotkeys; Invoke-NovaUpdate -Automatic }
 
     if ($TestScript) {
         try {

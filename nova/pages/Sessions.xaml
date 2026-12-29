@@ -2,21 +2,31 @@
   <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
   <DockPanel Margin="0,0,0,12">
     <Button DockPanel.Dock="Right" Content="New session" x:Name="SessionsNew" Style="{StaticResource Primary}"/>
-    <TextBlock Text="Display sessions" Style="{StaticResource H1}" VerticalAlignment="Center"/>
+    <CheckBox x:Name="SessionsRemember" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="8,0" Content="Remember windows"/>
+    <CheckBox x:Name="SessionsMeasure"  DockPanel.Dock="Right" VerticalAlignment="Center" Margin="8,0" Content="Measure new sessions" ToolTip="Counts stream traffic and estimates frame arrival before decoding. Closing Nova ends measured sessions."/>
+    <TextBlock Text="Display sessions"  Style="{StaticResource H1}" VerticalAlignment="Center"/>
   </DockPanel>
-  <ListView x:Name="SessionsList" Grid.Row="1" SelectionMode="Single">
+  <ListView x:Name="SessionsList" Grid.Row="1" SelectionMode="Extended">
     <ListView.View><GridView>
       <GridViewColumn Header="DEVICE" Width="166" DisplayMemberBinding="{Binding Serial}"/>
-      <GridViewColumn Header="MODE" Width="146" DisplayMemberBinding="{Binding Mode}"/>
+      <GridViewColumn Header="MODE" Width="146" DisplayMemberBinding="{Binding DisplayMode}"/>
       <GridViewColumn Header="WINDOW" Width="220" DisplayMemberBinding="{Binding Title}"/>
       <GridViewColumn Header="MONITOR" Width="98" DisplayMemberBinding="{Binding Monitor}"/>
       <GridViewColumn Header="TIME" Width="90" DisplayMemberBinding="{Binding Elapsed}"/>
       <GridViewColumn Header="CPU" Width="66" DisplayMemberBinding="{Binding Cpu}"/>
-      <GridViewColumn Header="RAM"  Width="96" DisplayMemberBinding="{Binding Memory}"/>
+      <GridViewColumn Header="Traffic" Width="110" DisplayMemberBinding="{Binding Traffic}"/>
+      <GridViewColumn Header="Frame arrival" Width="140" DisplayMemberBinding="{Binding Delay}"/>
+      <GridViewColumn Header="RAM"   Width="96" DisplayMemberBinding="{Binding Memory}"/>
     </GridView></ListView.View>
   </ListView>
   <StackPanel Grid.Row="2">
     <TextBlock Style="{StaticResource MutedLine}" Text="Windows launched from this copy of Nova" Margin="0,10,0,8"/>
+    <WrapPanel>
+      <ComboBox x:Name="SessionsGroups" Width="165" Margin="0,0,6,6"/>
+      <Button x:Name="SessionsSaveGroup" Content="Save group" Margin="0,0,6,6"/>
+      <Button x:Name="SessionsOpenGroup" Content="Open group" Margin="0,0,6,6"/>
+      <Button x:Name="SessionsRemoveGroup" Content="Remove group" Margin="0,0,6,6"/>
+    </WrapPanel>
     <WrapPanel>
       <Button x:Name="SessionsShow" Content="Show" Margin="0,0,6,6"/>
       <Button x:Name="SessionsPin" Content="Pin" Margin="0,0,6,6"/>

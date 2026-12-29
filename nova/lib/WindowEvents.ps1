@@ -105,11 +105,15 @@ function Initialize-ShellEvents {
         if ($script:busy -gt 0 -or -not $script:devicesReadOnce -or (Test-DialogOpen)) { return }
         $script:deviceWatchTimer.Stop()
         try {
+            Remove-SessionMeters
+            Update-SessionLayouts
+            $script:deviceWatchTimer.Interval = if (Test-TrayHidden) { [TimeSpan]::FromSeconds(5) } else { [TimeSpan]::FromMilliseconds(2500) }
             if (Test-DeviceListChanged) {
                 Write-Log 'The attached devices changed; reading the list again.' $colorStep
                 Update-DeviceList
             }
             Invoke-BackupSchedules
+            Invoke-FolderSync
             Update-RuleEvents
             if (Get-Command Invoke-AutomationQueue -ErrorAction SilentlyContinue) {
                 Invoke-AutomationQueue -Enter { param($Serial) Enter-AutomationDevice -Serial $Serial } `
@@ -154,8 +158,8 @@ function Initialize-ShellEvents {
 
     # what the phone is doing with itself: its own timer, slower than the rest
     $script:loadTimer = New-Object System.Windows.Threading.DispatcherTimer
-    $script:loadTimer.Interval = [TimeSpan]::FromSeconds(6)
-    $script:loadTimer.Add_Tick({ Update-DeviceLoad })
+    $script:loadTimer.Interval = [TimeSpan]::FromSeconds(12)
+    $script:loadTimer.Add_Tick({ if (-not (Test-TrayHidden)) { Update-DeviceLoad } })
     $script:loadTimer.Start()
     $ui.SideClassic.Add_Click({ Switch-ToClassic })
     $ui.SideSupport.Add_Click({ Open-SupportPage })

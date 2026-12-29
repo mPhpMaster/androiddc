@@ -225,7 +225,12 @@ function Register-PageList {
         # somewhere else builds this page instead of failing
         foreach ($part in [regex]::Matches($text,'(?m)^# Page library: ([A-Za-z]+\.ps1)')) {
             $library = Join-Path $Folder ('..\lib\' + $part.Groups[1].Value)
-            $text += [Environment]::NewLine + [IO.File]::ReadAllText($library)
+            $source = [IO.File]::ReadAllText($library)
+            $text += [Environment]::NewLine + $source
+            foreach ($nested in [regex]::Matches($source,'(?m)^# Page library: ([A-Za-z]+\.ps1)')) {
+                $path = Join-Path $Folder ('..\lib\' + $nested.Groups[1].Value)
+                $text += [Environment]::NewLine + [IO.File]::ReadAllText($path)
+            }
         }
         foreach ($found in [regex]::Matches($text, '(?m)^function\s+([A-Za-z][A-Za-z0-9-]*)')) {
             $script:pageOfFunction[$found.Groups[1].Value] = $said.Key
