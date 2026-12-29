@@ -88,7 +88,7 @@ Say ("  no dialog is open, so the device watch runs   {0}" -f (Mark (-not (Test-
 Say ''
 Say '== the icon by the clock =='
 $handle = (New-Object System.Windows.Interop.WindowInteropHelper($script:window)).Handle
-Say ("  there, with Automation, FTP, Show, Hide, Support and Exit   {0}" -f (Mark ($null -ne $script:trayIcon -and $script:trayIcon.Visible -and $null -ne $script:trayFtpItem -and $script:trayIcon.ContextMenuStrip.Items.Count -eq 8)))
+Say ("  there, with Automation, FTP, Camera, Launcher, Show, Hide, Support and Exit   {0}" -f (Mark ($null -ne $script:trayIcon -and $script:trayIcon.Visible -and $null -ne $script:trayFtpItem -and $script:trayIcon.ContextMenuStrip.Items.Contains($script:trayCameraItem) -and $script:trayIcon.ContextMenuStrip.Items.Contains($script:trayQuickItem) -and $script:trayIcon.ContextMenuStrip.Items.Count -eq 10)))
 # the support item opens the one address there is, and nothing else
 $supportOpened = & {
     function Start-Process { param($FilePath) $script:opened += ,"$FilePath" }

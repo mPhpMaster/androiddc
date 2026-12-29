@@ -4,7 +4,7 @@
 
 Say '== what is built before anything is opened =='
 $all = @($script:pages)
-Say ("  the navigation has every page: {0}   {1}" -f $all.Count, (Mark ($all.Count -eq 18)))
+Say ("  the navigation has every page: {0}   {1}" -f $all.Count, (Mark ($all.Count -eq 20)))
 Say ("  each one has its name, glyph and section   {0}" -f (Mark (
     @($all | Where-Object { -not $_.Title -or -not $_.Glyph -or -not $_.Section }).Count -eq 0)))
 $built = @($all | Where-Object { $_.Loaded })
@@ -87,7 +87,7 @@ foreach ($page in @(Get-PagesInNavOrder)) {
         $failed += "$($page.Key) ($($_.Exception.Message))"
     }
 }
-Say ("  all eighteen open: {0}   {1}" -f $(if ($failed.Count -eq 0) { 'none failed' } else { $failed -join ', ' }),
+Say ("  all pages open: {0}   {1}" -f $(if ($failed.Count -eq 0) { 'none failed' } else { $failed -join ', ' }),
     (Mark ($failed.Count -eq 0)))
 Say ("  and every one of them is built now   {0}" -f (Mark (
     @(@($script:pages) | Where-Object { -not $_.Loaded }).Count -eq 0)))

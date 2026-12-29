@@ -6,6 +6,12 @@
 <Grid xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
       xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
   <Grid.Resources>
+    <DataTemplate x:Key="AppChoice">
+      <StackPanel Orientation="Horizontal">
+        <Image Width="22" Height="22" Margin="0,0,7,0" Source="{Binding Icon}"/>
+        <TextBlock Text="{Binding Label}" VerticalAlignment="Center"/>
+      </StackPanel>
+    </DataTemplate>
     <!-- one field: a caption above its box, laid out in a WrapPanel -->
     <Style x:Key="MirroringField" TargetType="StackPanel">
       <Setter Property="Width" Value="150"/>
@@ -51,43 +57,74 @@
             <!-- ======================================== as a PC screen == -->
             <Border Style="{StaticResource MirroringCard}">
               <StackPanel>
+                <DockPanel Margin="0,0,0,8">
+                  <TextBlock Text="AS A PC SCREEN" Style="{StaticResource Caps}"/>
+                  <ComboBox x:Name="MirroringPreset" Width="158" Margin="14,0,0,0" ToolTip="Apply a display preset"/>
+                  <Button x:Name="MirroringSessions" Style="{StaticResource Ghost}" Content="Sessions" Margin="8,0"/>
+                  <TextBlock x:Name="MirroringPcScreenStatus" Text="Ready" Style="{StaticResource MutedLine}" HorizontalAlignment="Right" TextWrapping="Wrap"/>
+                </DockPanel>
+                <WrapPanel>
+                  <StackPanel Style="{StaticResource MirroringField}" Width="155">
+                    <TextBlock Text="Mode" Style="{StaticResource FieldLabel}"/>
+                    <ComboBox x:Name="MirroringPcScreenMode"/>
+                  </StackPanel>
+                  <StackPanel Style="{StaticResource MirroringField}" Width="224">
+                    <TextBlock Text="Monitor" Style="{StaticResource FieldLabel}"/>
+                    <ComboBox x:Name="MirroringPcScreenMonitor"/>
+                  </StackPanel>
+                  <StackPanel Style="{StaticResource MirroringField}" Width="155">
+                    <TextBlock Text="Resolution" Style="{StaticResource FieldLabel}"/>
+                    <ComboBox x:Name="MirroringPcScreenResolution" IsEditable="True"/>
+                  </StackPanel>
+                  <StackPanel Style="{StaticResource MirroringField}" Width="132">
+                    <TextBlock Text="Interface size" Style="{StaticResource FieldLabel}"/>
+                    <ComboBox x:Name="MirroringPcScreenSize" IsEditable="True"/>
+                  </StackPanel>
+                </WrapPanel>
+                <WrapPanel>
+                  <StackPanel Style="{StaticResource MirroringField}" Width="155">
+                    <TextBlock Text="Orientation" Style="{StaticResource FieldLabel}"/>
+                    <ComboBox x:Name="MirroringPcScreenOrientation"/>
+                  </StackPanel>
+                  <StackPanel Style="{StaticResource MirroringField}" Width="224">
+                    <TextBlock Text="FPS limit" Style="{StaticResource FieldLabel}"/>
+                    <ComboBox x:Name="MirroringPcScreenFps"/>
+                  </StackPanel>
+                  <StackPanel Style="{StaticResource MirroringField}" Width="155">
+                    <TextBlock Text="Video bitrate" Style="{StaticResource FieldLabel}"/>
+                    <ComboBox x:Name="MirroringPcScreenQuality"/>
+                  </StackPanel>
+                  <StackPanel Style="{StaticResource MirroringField}" Width="132">
+                    <TextBlock Text="Shortcut key" Style="{StaticResource FieldLabel}"/>
+                    <ComboBox x:Name="MirroringPcScreenModifier"/>
+                  </StackPanel>
+                </WrapPanel>
+                <Expander Header="Monitor layout · select a screen" Margin="0,0,0,8">
+                  <Canvas x:Name="MirroringPcScreenLayout" Height="112" Width="340" HorizontalAlignment="Left"/>
+                </Expander>
+                <TextBlock Text="Open on start · search by name or package" Style="{StaticResource FieldLabel}"/>
                 <WrapPanel Margin="0,0,0,8">
-                  <TextBlock Text="AS A PC SCREEN" Style="{StaticResource Caps}" Margin="0,0,10,0" VerticalAlignment="Center"/>
-                  <TextBlock Text="The phone full screen on a monitor, landscape, at the monitor's size - used like a computer"
-                             Style="{StaticResource MutedLine}" VerticalAlignment="Center"/>
+                  <ComboBox x:Name="MirroringPcScreenApp" TextSearch.TextPath="Label" ItemTemplate="{StaticResource AppChoice}" IsEditable="True" IsTextSearchEnabled="False" Width="318" MaxDropDownHeight="310">
+                  </ComboBox>
+                  <Button x:Name="MirroringPcScreenFavorite" Content="☆ Favorite" Margin="6,0,0,0"/>
+                  <Button x:Name="MirroringPcScreenExtra" Content="+ App window" Margin="6,0,0,0" ToolTip="Open an additional independent app on a virtual display. Close it with its own X."/>
                 </WrapPanel>
                 <WrapPanel>
-                  <StackPanel Style="{StaticResource MirroringField}" Width="210">
-                    <TextBlock Text="Screen" Style="{StaticResource FieldLabel}"/>
-                    <ComboBox x:Name="MirroringPcScreenMonitor"
-                              ToolTip="The monitor of this PC the phone fills; the numbers are the ones in Windows' Settings &gt; Display"/>
-                  </StackPanel>
-                  <StackPanel Style="{StaticResource MirroringField}" Width="130">
-                    <TextBlock Text="Interface" Style="{StaticResource FieldLabel}"/>
-                    <ComboBox x:Name="MirroringPcScreenSize"
-                              ToolTip="How big the phone's buttons and text are on the monitor (Android's density: 160, 240, 320)"/>
-                  </StackPanel>
-                  <StackPanel Style="{StaticResource MirroringField}" Width="290">
-                    <TextBlock Text="Open an app" Style="{StaticResource FieldLabel}"/>
-                    <ComboBox x:Name="MirroringPcScreenApp" IsEditable="True"
-                              ToolTip="An app to open on it: open the list to pick one by name - it is read from the phone - or type a package. Empty: the home screen"/>
-                  </StackPanel>
+                  <CheckBox x:Name="MirroringPcScreenFull" Content="Fullscreen" IsChecked="True" Margin="0,4,16,10"/>
+                  <CheckBox x:Name="MirroringPcScreenInput" Content="Keyboard &amp; mouse" IsChecked="True" Margin="0,4,16,10"/>
+                  <CheckBox x:Name="MirroringPcScreenAudio" Content="Forward audio" IsChecked="True" Margin="0,4,16,10"/>
+                  <CheckBox x:Name="MirroringPcScreenDark" Content="Turn phone screen off" IsChecked="False" Margin="0,4,16,10"/>
+                  <CheckBox x:Name="MirroringPcScreenReconnect" Content="Auto reconnect" IsChecked="False" Margin="0,4,16,10"/>
+                  <CheckBox x:Name="MirroringPcScreenRemember" Content="Remember settings" IsChecked="True" Margin="0,4,16,10"/>
                 </WrapPanel>
                 <WrapPanel>
-                  <Button x:Name="MirroringPcScreenStart" Style="{StaticResource Primary}" Margin="0,0,8,0"
-                          ToolTip="Put the phone on the chosen monitor now, full screen; its own screen goes dark">
-                    <StackPanel Orientation="Horizontal">
-                      <TextBlock Text="&#xE7F4;" Style="{StaticResource Glyph}"/>
-                      <TextBlock Text="Start PC screen" Margin="8,0,0,0" VerticalAlignment="Center"/>
-                    </StackPanel>
-                  </Button>
-                  <Button x:Name="MirroringPcScreenStop" Content="Stop PC screen" Margin="0,0,8,0" IsEnabled="False"
-                          ToolTip="Close it and put the phone's screen size, density and rotation back"/>
-                  <Button x:Name="MirroringPcScreenReset" Style="{StaticResource Ghost}" Content="Reset phone screen"
-                          ToolTip="When the phone was left with the PC screen's size or rotation (the cable was pulled, AndroidDC closed): put back what it had, or the defaults"/>
+                  <Button x:Name="MirroringPcScreenStart" Style="{StaticResource Primary}" Content="Start PC screen" Margin="0,0,8,0"/>
+                  <Button x:Name="MirroringPcScreenStop" Content="Stop" Margin="0,0,8,0" IsEnabled="False"/>
+                  <Button x:Name="MirroringPcScreenRestart" Content="Restart" Margin="0,0,8,0" IsEnabled="False"/>
+                  <Button x:Name="MirroringPcScreenMove" Content="Move to monitor" Margin="0,0,8,0" IsEnabled="False"/>
+                  <Button x:Name="MirroringPcScreenReset" Style="{StaticResource Ghost}" Content="Reset phone screen"/>
                 </WrapPanel>
-                <TextBlock Style="{StaticResource MutedLine}" Margin="0,8,0,0" TextWrapping="Wrap"
-                           Text="Keyboard and mouse work as on a PC. Left Alt+F leaves full screen; closing the window, Stop, or closing AndroidDC puts the phone back as it was."/>
+                <TextBlock x:Name="MirroringPcScreenHint" Style="{StaticResource MutedLine}" Margin="0,8,0,0" TextWrapping="Wrap"/>
               </StackPanel>
             </Border>
 
@@ -172,7 +209,7 @@
                   </StackPanel>
                   <StackPanel Style="{StaticResource MirroringField}" Width="290">
                     <TextBlock Text="Start app" Style="{StaticResource FieldLabel}"/>
-                    <ComboBox x:Name="MirroringStartApp" IsEditable="True"
+                    <ComboBox x:Name="MirroringStartApp" TextSearch.TextPath="Label" ItemTemplate="{StaticResource AppChoice}" IsEditable="True"
                               ToolTip="scrcpy --start-app. Open the list to pick an app by name - it is read from the phone - or type a package. A leading + force-stops the app first; a leading ? finds it by name"/>
                   </StackPanel>
                 </WrapPanel>

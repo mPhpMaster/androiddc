@@ -55,6 +55,12 @@
             </StackPanel>
           </Button>
 
+          <Button DockPanel.Dock="Top" x:Name="SideQuick" Style="{StaticResource Ghost}" Margin="0,0,0,4" ToolTip="Ctrl+K">
+            <StackPanel Orientation="Horizontal">
+              <TextBlock Text="Quick launcher"/>
+              <TextBlock Text="Ctrl+K" Margin="14,0,0,0" Foreground="{StaticResource MutedText}"/>
+            </StackPanel>
+          </Button>
           <StackPanel DockPanel.Dock="Bottom" Margin="8,12,8,2">
             <Border Height="1" Background="{StaticResource Border}" Margin="-8,0,-8,8"/>
             <Button x:Name="SideClassic" Style="{StaticResource Ghost}" Foreground="{StaticResource Ink}"
@@ -213,14 +219,40 @@
                     </StackPanel>
                   </Grid>
                   <TextBlock DockPanel.Dock="Bottom" Style="{StaticResource MutedLine}" Margin="2,10,0,0"
-                             Text="Ctrl+click or Shift+click picks several; each action then applies to every one. The list follows the cable by itself."/>
+                             Text="Right-click a device for quick actions. Ctrl+click or Shift+click selects several devices."/>
                   <ListView x:Name="DeviceList" Height="210" SelectionMode="Extended">
+                    <ListView.Resources>
+                      <ContextMenu x:Key="DeviceActions">
+                        <MenuItem Tag="mirror" Header="Start Mirror" FontWeight="SemiBold"/>
+                        <MenuItem Tag="mirroring" Header="Mirroring settings"/>
+                        <Separator/>
+                        <MenuItem Tag="connect" Header="Connect via IP"/>
+                        <MenuItem Tag="disconnect" Header="Disconnect this IP"/>
+                        <MenuItem Tag="ip" Header="Copy IP address"/>
+                        <MenuItem Tag="serial" Header="Copy serial"/>
+                        <Separator/>
+                        <MenuItem Tag="density" Header="Change DPI..."/>
+                        <MenuItem Tag="restoreDpi" Header="Restore original DPI"/>
+                        <Separator/>
+                        <MenuItem Tag="apps" Header="Apps"/>
+                        <MenuItem Tag="files" Header="Files"/>
+                        <MenuItem Tag="tools" Header="Tools"/>
+                        <Separator/>
+                        <MenuItem Tag="refresh" Header="Refresh devices"/>
+                      </ContextMenu>
+                    </ListView.Resources>
+                    <ListView.ItemContainerStyle>
+                      <Style TargetType="ListViewItem" BasedOn="{StaticResource {x:Type ListViewItem}}">
+                        <Setter Property="ContextMenu" Value="{StaticResource DeviceActions}"/>
+                      </Style>
+                    </ListView.ItemContainerStyle>
                     <ListView.View>
                       <GridView>
-                        <GridViewColumn Header="SERIAL" Width="200" DisplayMemberBinding="{Binding Serial}"/>
+                        <GridViewColumn Header="SERIAL" Width="178" DisplayMemberBinding="{Binding Serial}"/>
                         <GridViewColumn Header="LINK" Width="56" DisplayMemberBinding="{Binding Link}"/>
-                        <GridViewColumn Header="MODEL" Width="160" DisplayMemberBinding="{Binding Model}"/>
+                        <GridViewColumn Header="MODEL" Width="130" DisplayMemberBinding="{Binding Model}"/>
                         <GridViewColumn Header="ANDROID" Width="74" DisplayMemberBinding="{Binding Android}"/>
+                        <GridViewColumn Header="DPI" Width="50" DisplayMemberBinding="{Binding Density.Current}"/>
                         <GridViewColumn Header="STATE" Width="96" DisplayMemberBinding="{Binding State}"/>
                         <GridViewColumn Header="CLIENT" Width="64" DisplayMemberBinding="{Binding Client}"/>
                       </GridView>

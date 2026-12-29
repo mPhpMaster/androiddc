@@ -13,7 +13,7 @@
         <TextBlock Text="Username" Style="{StaticResource FieldLabel}"/>
         <TextBox x:Name="FtpUsername" Margin="0,0,0,10"/>
         <TextBlock Text="Password" Style="{StaticResource FieldLabel}"/>
-        <TextBox x:Name="FtpPassword" Margin="0,0,0,10"/>
+        <PasswordBox Height="32" Padding="7,4" x:Name="FtpPassword" Margin="0,0,0,10"/>
         <TextBlock Text="Port" Style="{StaticResource FieldLabel}"/>
         <TextBox x:Name="FtpPort" Text="2121" Width="120" HorizontalAlignment="Left" Margin="0,0,0,12"/>
         <StackPanel Orientation="Horizontal">

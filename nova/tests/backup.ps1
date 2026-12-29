@@ -122,7 +122,7 @@ Set-BackupPageFolder -Folder $work
 # two rows of buttons here had two of them saying "Show in Explorer"
 $menu = $ui.BackupList.ContextMenu
 $items = @($menu.Items | Where-Object { $_ -is [System.Windows.Controls.MenuItem] } |
-    ForEach-Object { "$($_.Header)" })
+    ForEach-Object { if ($_.Header -is [string]) { $_.Header } else { $_.Header.Content } })
 Say ("  right-clicking a backup offers: {0}   {1}" -f ($items -join ', '), (Mark (
     ($items -join ',') -match 'Open this one' -and ($items -join ',') -match 'Show in Explorer' -and
     ($items -join ',') -match 'Continue / update' -and ($items -join ',') -match 'Delete')))

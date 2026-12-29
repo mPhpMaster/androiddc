@@ -42,6 +42,7 @@ function Initialize-ClassicFtpPage {
     $settings.Controls.Add($script:classicFtp.Username)
     $null = New-ClassicFtpLabel $settings 'Password' 14 65 85
     $script:classicFtp.Password = New-Object Windows.Forms.TextBox
+     $script:classicFtp.Password.UseSystemPasswordChar = $true
     $script:classicFtp.Password.SetBounds(105, 61, 235, 26)
     $settings.Controls.Add($script:classicFtp.Password)
     $null = New-ClassicFtpLabel $settings 'Port' 365 30 50

@@ -39,7 +39,7 @@ function Restore-FtpPage {
     if (-not $status) {
         $script:ftpSerial = $null; $script:ftpUri = $null
         $script:ftpUsername = $null; $script:ftpPassword = $null
-        if ($serial) { $ui.FtpStatus.Text = 'Server is stopped.' }
+        if ($serial) { $ui.FtpStatus.Text = Get-UiLabel 'Server is stopped.' }
     } elseif ($script:ftpSerial -ne $serial -or -not $script:ftpUri) {
         $saved = Get-AndroidDcFtpSavedLogin -Serial $serial
         $script:ftpSerial = $serial; $script:ftpUri = $status.Uri
@@ -47,7 +47,7 @@ function Restore-FtpPage {
         $script:ftpPassword = if ($saved) { $saved.Password } else { $null }
         $ui.FtpAddress.Text = $status.Uri.AbsoluteUri
         $ui.FtpPort.Text = [string]$status.Uri.Port
-        if ($saved) { $ui.FtpUsername.Text = $saved.Username; $ui.FtpPassword.Text = $saved.Password }
+        if ($saved) { $ui.FtpUsername.Text = $saved.Username; $ui.FtpPassword.Password = $saved.Password }
         $ui.FtpStatus.Text = if ($saved) { 'FTP server is already running on this phone.' }
             else { 'FTP is running. The login is unavailable on this PC; you can stop it or remove the companion.' }
     }
@@ -96,7 +96,7 @@ function Update-FtpPage {
 
 function Invoke-NovaFtpAction {
     param([ValidateSet('Start','Stop','Test','Explorer','Copy','Remove')][string]$Action)
-    $ui.FtpStatus.Text = 'Working...'
+    $ui.FtpStatus.Text = Get-UiLabel 'Working...'
     $ui.FtpStart.IsEnabled = $false
     $ui.FtpStop.IsEnabled = $false
     try {
@@ -107,7 +107,7 @@ function Invoke-NovaFtpAction {
                 $port = 0
                 if (-not [int]::TryParse($ui.FtpPort.Text, [ref]$port)) { throw 'Enter a valid port number.' }
                 $username = $ui.FtpUsername.Text
-                $password = $ui.FtpPassword.Text
+                $password = $ui.FtpPassword.Password
                 $started = Start-AndroidDcRawFtp -Serial $serial -Username $username -Password $password -Port $port
                 $script:ftpSerial = $serial
                 $script:ftpUri = $started.Uri
@@ -115,7 +115,7 @@ function Invoke-NovaFtpAction {
                 $script:ftpPassword = $password
                 $ui.FtpAddress.Text = $started.Uri.AbsoluteUri
                 $null = Test-FilesFtpEndpoint -Uri $started.Uri -Username $username -Password $password
-                $ui.FtpStatus.Text = 'Server ready. Open it in Explorer to browse and transfer files.'
+                $ui.FtpStatus.Text = Get-UiLabel 'Server ready. Open it in Explorer to browse and transfer files.'
             }
             'Stop' {
                 $ui.FtpStatus.Text = Stop-AndroidDcRawFtp -Serial $script:ftpSerial
@@ -130,11 +130,11 @@ function Invoke-NovaFtpAction {
             }
             'Explorer' {
                 Open-AndroidDcFtpInExplorer -Uri $script:ftpUri -Username $script:ftpUsername -Password $script:ftpPassword
-                $ui.FtpStatus.Text = 'Opened the phone in Windows File Explorer.'
+                $ui.FtpStatus.Text = Get-UiLabel 'Opened the phone in Windows File Explorer.'
             }
             'Copy' {
                 [Windows.Clipboard]::SetText($script:ftpUri.AbsoluteUri)
-                $ui.FtpStatus.Text = 'Address copied.'
+                $ui.FtpStatus.Text = Get-UiLabel 'Address copied.'
             }
             'Remove' {
                 $serial = Get-TargetSerial
@@ -151,7 +151,7 @@ function Invoke-NovaFtpAction {
 
 $defaults = Get-AndroidDcFtpDefaultCredentials
 $ui.FtpUsername.Text = $defaults.Username
-$ui.FtpPassword.Text = $defaults.Password
+$ui.FtpPassword.Password = $defaults.Password
 $ui.FtpPort.Add_TextChanged({
     if (-not $script:ftpUri -and $ui.FtpAddress.Text -match '^ftp://([^:/]+):\d*/$') {
         $ui.FtpAddress.Text = "ftp://$($Matches[1]):$($ui.FtpPort.Text.Trim())/"
@@ -160,7 +160,7 @@ $ui.FtpPort.Add_TextChanged({
 $ui.FtpGenerate.Add_Click({
     $generated = New-AndroidDcFtpCredentials
     $ui.FtpUsername.Text = $generated.Username
-    $ui.FtpPassword.Text = $generated.Password
+    $ui.FtpPassword.Password = $generated.Password
 })
 $ui.FtpStart.Add_Click({ Invoke-NovaFtpAction -Action Start })
 $ui.FtpStop.Add_Click({ Invoke-NovaFtpAction -Action Stop })

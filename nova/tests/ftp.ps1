@@ -5,9 +5,9 @@ $names = @('FtpUsername','FtpPassword','FtpPort','FtpGenerate','FtpStart','FtpSt
 $missing = @($names | Where-Object { -not $ui.ContainsKey($_) })
 Say ("  controls available   {0}" -f (Mark ($missing.Count -eq 0)))
 if ($script:ftpUri -and $script:ftpUsername) {
-    Say ("  running login restored   {0}" -f (Mark ($ui.FtpUsername.Text -eq $script:ftpUsername -and $ui.FtpPassword.Text -eq $script:ftpPassword)))
+    Say ("  running login restored   {0}" -f (Mark ($ui.FtpUsername.Text -eq $script:ftpUsername -and $ui.FtpPassword.Password -eq $script:ftpPassword)))
 } elseif (-not $script:ftpUri) {
-    Say ("  default login filled   {0}" -f (Mark ($ui.FtpUsername.Text -eq 'pc' -and $ui.FtpPassword.Text -eq '123')))
+    Say ("  default login filled   {0}" -f (Mark ($ui.FtpUsername.Text -eq 'pc' -and $ui.FtpPassword.Password -eq '123')))
 }
 Say ("  stop follows recovered server state   {0}" -f (Mark ($ui.FtpStop.IsEnabled -eq ($null -ne $script:ftpUri))))
 if (Get-SelectedDevice) {

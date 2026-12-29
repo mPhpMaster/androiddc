@@ -63,6 +63,12 @@
       </DockPanel>
 
       <DockPanel Grid.Row="1" Grid.Column="1" Margin="16,0,0,0">
+        <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,6">
+          <ComboBox x:Name="AutomationEvent" Width="144" ToolTip="Trigger in Nova"/>
+          <TextBox x:Name="AutomationMatch" Width="150" Margin="6,0" ToolTip="Wi-Fi name, package or low battery threshold"/>
+          <TextBlock Text="Min battery %" VerticalAlignment="Center"/>
+          <TextBox x:Name="AutomationMin" Width="52" Text="0" Margin="6,0"/>
+        </WrapPanel>
         <CheckBox x:Name="AutomationEnabled" DockPanel.Dock="Top" Content="This rule is on" Margin="0,0,0,8"/>
         <StackPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
           <TextBlock Text="App package, for Open an app" Style="{StaticResource FieldLabel}"/>

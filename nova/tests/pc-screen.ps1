@@ -15,7 +15,7 @@ Say ("  Start on, Stop off   {0}" -f (Mark ($ui.MirroringPcScreenStart.IsEnabled
 $monitors = @(Get-PcScreenMonitors)
 Say ("  monitors listed: {0}   {1}" -f (@($ui.MirroringPcScreenMonitor.Items) -join ' | '), (Mark ($ui.MirroringPcScreenMonitor.Items.Count -eq $monitors.Count -and $monitors.Count -ge 1)))
 Say ("  a second screen comes first when there is one   {0}" -f (Mark ($monitors.Count -eq 1 -or -not (Get-PcScreenMonitor).Primary)))
-Say ("  interface sizes: {0}, Medium picked   {1}" -f (@($ui.MirroringPcScreenSize.Items) -join ', '), (Mark ((@($ui.MirroringPcScreenSize.Items) -join ',') -eq 'Small,Medium,Large' -and "$($ui.MirroringPcScreenSize.SelectedItem)" -eq 'Medium')))
+Say ("  interface sizes: {0}, Device picked   {1}" -f (@($ui.MirroringPcScreenSize.Items) -join ', '), (Mark ((@($ui.MirroringPcScreenSize.Items) -join ',') -eq 'Device,Medium,Small,Large,75%,100%,125%,150%,200%' -and "$($ui.MirroringPcScreenSize.SelectedItem)" -eq 'Device')))
 $keepApp = $ui.MirroringPcScreenApp.Text
 $ui.MirroringPcScreenApp.Text = 'Settings  (com.android.settings)'
 Say ("  an app picked by name gives its package   {0}" -f (Mark ((Get-PcScreenAppValue) -eq 'com.android.settings')))
@@ -23,8 +23,9 @@ $ui.MirroringPcScreenApp.Text = ''
 Say ("  empty is the home screen   {0}" -f (Mark ((Get-PcScreenAppValue) -eq '')))
 
 $device = Get-SelectedDevice
-if ($null -eq $device -or $device.State -ne 'device') {
-    Say '  no ready phone - the start is skipped'
+if ($null -eq $device -or $device.State -ne 'device' -or
+    @(Get-Process -Name scrcpy -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowTitle -eq $script:pcScreenTitle }).Count) {
+    Say '  no available phone or another PC screen is active - the start is skipped'
 } else {
     $serial = $device.Serial
     Say ''
@@ -37,7 +38,7 @@ if ($null -eq $device -or $device.State -ne 'device') {
     Wait-Pumped -Milliseconds 2000
     $during = Read-PcScreenPhone -Serial $serial
     Say ("  the phone is {0} at density {1}, rotation {2} locked   {3}" -f $during.Size, $during.Density, $during.UserRotation,
-        (Mark ($during.Size -eq "${short}x${long}" -and $during.Density -eq '240' -and $during.AutoRotation -eq '0')))
+        (Mark ($during.Size -eq "${short}x${long}" -and $during.Density -eq ($before | ConvertFrom-Json).Density -and $during.AutoRotation -eq '0')))
     Stop-PcScreenMirror
     $after = (Read-PcScreenPhone -Serial $serial) | ConvertTo-Json -Compress
     Say ("  off: the phone has exactly what it had   {0}" -f (Mark ($after -eq $before -and $ui.MirroringPcScreenStart.IsEnabled -and -not $ui.MirroringPcScreenStop.IsEnabled)))

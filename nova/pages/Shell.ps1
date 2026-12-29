@@ -230,7 +230,7 @@ function Start-LiveShell {
         return
     }
 
-    $ui.ShellStatus.Text = "connected to $serial"
+    $ui.ShellStatus.Text = "$(Get-UiLabel 'connected to') $serial"
     $ui.ShellStatus.Foreground = Get-Resource 'Success'
     $ui.ShellStop.IsEnabled = $true
     $ui.ShellStart.IsEnabled = $false
@@ -250,7 +250,7 @@ function Stop-LiveShell {
 
     $ui.ShellStop.IsEnabled = $false
     $ui.ShellStart.IsEnabled = $true
-    $ui.ShellStatus.Text = 'not connected'
+    $ui.ShellStatus.Text = Get-UiLabel 'not connected'
     $ui.ShellStatus.Foreground = Get-Resource 'MutedText'
     if (-not $Quiet) { Write-Shell '--- session closed ---' $colorWarn }
 }
@@ -368,11 +368,11 @@ function Update-LogcatView {
 
     if ($script:logcatProcess -and $script:logcatProcess.HasExited) {
         Stop-Logcat -Quiet
-        $ui.ShellLogcatState.Text = 'stopped: adb ended the stream'
+        $ui.ShellLogcatState.Text = Get-UiLabel 'stopped: adb ended the stream'
         return
     }
     if ($script:logcatDropped -gt 0) {
-        $ui.ShellLogcatState.Text = "running   |   $($script:logcatDropped) line(s) dropped, the phone is louder than the window"
+        $ui.ShellLogcatState.Text = "running   |   $($script:logcatDropped) $(Get-UiLabel 'line(s) dropped, the phone is louder than the window')"
     }
 }
 
@@ -403,7 +403,7 @@ function Show-LogcatFiltered {
     Set-ShellConsoleText -Box $ui.ShellLogcatText -Text $batch.ToString() -Follow:([bool]$ui.ShellLogcatFollow.IsChecked)
 
     if ($filter) {
-        $ui.ShellLogcatState.Text = "$($matching.Count) of $($script:logcatRaw.Count) kept lines match '$filter'" +
+        $ui.ShellLogcatState.Text = "$($matching.Count) $(Get-UiLabel 'of') $($script:logcatRaw.Count) $(Get-UiLabel 'kept lines match') '$filter'" +
             $(if ($trimmed) { ' - showing the newest 1200' } else { '' })
     } else {
         $ui.ShellLogcatState.Text = if ($script:logcatProcess) { $script:logcatRunningText } else { 'stopped' }
@@ -424,7 +424,7 @@ function Stop-Logcat {
     $ui.ShellLogcatStart.IsEnabled = $true
     $ui.ShellLogcatStop.IsEnabled = $false
     if (-not $Quiet) {
-        $ui.ShellLogcatState.Text = 'stopped'
+        $ui.ShellLogcatState.Text = Get-UiLabel 'stopped'
         Write-Log 'logcat stopped.' $colorInfo
     }
 }

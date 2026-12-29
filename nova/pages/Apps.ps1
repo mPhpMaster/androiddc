@@ -31,7 +31,7 @@ function Test-AppsDeviceReady {
 function Clear-AppsList {
     $script:appRows.Clear()
     $script:appsSerial = $null
-    $ui.AppsCount.Text = 'Refresh reads the apps of the selected phone'
+    $ui.AppsCount.Text = Get-UiLabel 'Refresh reads the apps of the selected phone'
 }
 
 function Get-AppLabels {
@@ -86,9 +86,10 @@ function Get-AppsVisibleRows {
 function Update-AppsFilter {
     # an app is found by what it is called, not only by its package; the
     # typed text is matched as it is, never as a pattern
-    if ($ui.AppsFilter.Text.Trim()) {
+    if ($ui.AppsFilter.Text.Trim() -or $ui.AppsScope.SelectedIndex -gt 0) {
         Set-ListFilter -List $ui.AppsList -Accept {
             param($row)
+            if (-not (Test-AppScope $row.Package)) { return $false }
             $filter = $ui.AppsFilter.Text.Trim()
             return ((Test-TextContains $row.Package $filter) -or (Test-TextContains $row.Name $filter))
         }
@@ -99,7 +100,7 @@ function Update-AppsFilter {
     $rows = @(Get-AppsVisibleRows)
     $named = @($rows | Where-Object { $_.Name }).Count
     # only apps with a launcher icon have a name; services and libraries do not
-    $ui.AppsCount.Text = "$($rows.Count) packages on $($script:appsSerial), $named of them apps with a name"
+    $ui.AppsCount.Text = "$($rows.Count) $(Get-UiLabel 'packages on') $($script:appsSerial), $named $(Get-UiLabel 'of them apps with a name')"
 }
 
 function Update-AppList {
@@ -124,6 +125,7 @@ function Update-AppList {
     $names = Get-AppLabels -Serial $serial -Refresh:$changed
     $script:appLabelsSeen[$serial] = $installed
 
+
     # another phone may have been picked while those were read
     if ((Get-SelectedSerial) -ne $serial) { return }
 
@@ -139,6 +141,8 @@ function Update-AppList {
         $version = if ($line -match 'versionCode:(\S+)') { $Matches[1] } else { '' }
         $name = if ($names.ContainsKey($package)) { "$($names[$package])" } else { '' }
         $script:appRows.Add([PSCustomObject]@{
+            Icon    = Get-AppIcon $serial $package
+            Display = $(if ($name) { $name } else { $package })
             Name    = $name
             Package = $package
             Version = $version
@@ -148,6 +152,11 @@ function Update-AppList {
     }
     $script:appsSerial = $serial
     Update-AppsFilter
+    $ui.AppsList.UpdateLayout()
+    Read-PcIcons $serial @($script:appRows | ForEach-Object { $_.Package })
+    if ((Get-SelectedSerial) -ne $serial) { return }
+    foreach ($row in $script:appRows) { $row.Icon = Get-AppIcon $serial $row.Package }
+    $ui.AppsList.Items.Refresh()
     Write-Log "Listed $(@(Get-AppsVisibleRows).Count) packages on $serial." $colorInfo
 }
 
@@ -198,6 +207,8 @@ function Start-App {
             $process = Start-Process -FilePath $script:scrcpyPath -ArgumentList $arguments -PassThru `
                 -WindowStyle Hidden -RedirectStandardOutput $stdout -RedirectStandardError $stderr
             $null = $process.Handle
+            Register-DisplaySession $process $serial 'App' $arguments
+            $null = Watch-DisplayWindow -Process $process -Serial $serial
             # the Mirroring page's list, so Close scrcpy closes this window too
             if (-not (Get-Variable -Name scrcpyProcesses -Scope Script -ErrorAction SilentlyContinue)) { $script:scrcpyProcesses = @() }
             if ($script:scrcpyProcesses -is [System.Collections.IList] -and -not $script:scrcpyProcesses.IsFixedSize) {
@@ -223,6 +234,7 @@ function Start-App {
                 if ($said -match 'New display: \S+ \(id=(\d+)\)') {
                     $display = $Matches[1]
                     if ($said -match 'Starting app') {
+                        Add-AppRecent $serial $package
                         Write-Log "$package runs on its own display $display (PID $($process.Id))." $colorGood
                     } else {
                         Write-Log "Display $display opened but $package has not started on it yet." $colorWarn
@@ -243,6 +255,7 @@ function Start-App {
         }
 
         $result = Invoke-DeviceShell -Serial $serial -CommandArguments @('am', 'start', '-n', $activity)
+        if ($result.ExitCode -eq 0 -and $result.Text -notmatch 'Error') { Add-AppRecent $serial $package }
         Write-Log ("$package -> " + $result.Text.Trim()) $(if ($result.Text -match 'Error') { $colorBad } else { $colorGood })
     }
 }
@@ -327,7 +340,8 @@ function Install-Apk {
         A plain "adb install" fails on the last two, which is what most
         downloads look like today.
     #>
-    $serials = @(Get-SelectedSerials)
+    param([string[]]$Dropped,[string[]]$Targets)
+    $serials = @(if ($Targets) { $Targets } else { Get-SelectedSerials })
     if ($serials.Count -eq 0) { Write-Log 'Select at least one ready device.' $colorWarn; return }
 
     # the Files page's PC folder, when it has one
@@ -335,9 +349,11 @@ function Install-Apk {
     foreach ($name in @($ui.Keys | Where-Object { $_ -like 'Files*Local*' } | Sort-Object)) {
         if ($ui[$name] -is [System.Windows.Controls.TextBox] -and $ui[$name].Text.Trim()) { $initial = $ui[$name].Text.Trim(); break }
     }
+    if ($Dropped) { $chosen = $Dropped } else {
     $chosen = @(Select-OpenFiles -Multiselect -InitialDirectory $initial -Filter (
         'Any Android package (*.apk;*.apks;*.xapk;*.apkm)|*.apk;*.apks;*.xapk;*.apkm|' +
         'Single APK (*.apk)|*.apk|Split bundle (*.apks;*.xapk;*.apkm)|*.apks;*.xapk;*.apkm|All files (*.*)|*.*'))
+    }
     if ($chosen.Count -eq 0) { return }
 
     $unpacked = $null
@@ -437,3 +453,6 @@ $ui.AppsExport.Add_Click({ Export-AppList })
 Set-ListColumnsSortable -List $ui.AppsList
 Add-ListContextMenu -List $ui.AppsList -Buttons @($ui.AppsLaunch, $ui.AppsNewDisplay, $ui.AppsStop, $null,
     $ui.AppsInfo, $ui.AppsUninstall, $null, $ui.AppsExport)
+
+. (Join-Path $PSScriptRoot '..\lib\AppActions.ps1')
+Initialize-AppActions

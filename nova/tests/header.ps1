@@ -54,3 +54,37 @@ $opened = @(& {
 Say ("  Support the project opens: {0}   {1}" -f ($opened -join ' | '), (Mark (
     $opened.Count -eq 1 -and $opened[0] -eq 'https://paypal.me/mfsafadi')))
 Say ("  it is on screen, under the version   {0}" -f (Mark ($ui.SideSupport.IsVisible)))
+
+foreach ($shortcut in @(
+    @{ Control = $ui.HeaderMirror; Page = 'mirroring' }
+    @{ Control = $ui.DeviceSubtitle; Page = 'tools' }
+)) {
+    $mouse = [System.Windows.Input.MouseButtonEventArgs]::new(
+        [System.Windows.Input.Mouse]::PrimaryDevice, 0, [System.Windows.Input.MouseButton]::Right)
+    $mouse.RoutedEvent = [System.Windows.UIElement]::MouseRightButtonUpEvent
+    $shortcut.Control.RaiseEvent($mouse)
+    Say ("  right-click opens {0}   {1}" -f $shortcut.Page, (Mark (
+        $mouse.Handled -and (Test-PageShown -Key $shortcut.Page) -and -not $ui.DevicePopup.IsOpen)))
+}
+& {
+    function Get-TargetSerial { 'mock' }
+    function Get-DeviceCapabilityList { ' - Settings   com.android.settings' }
+    Update-PcScreenApps
+    Say ("  PC screen app choices   {0}" -f (Mark (
+        @($ui.MirroringPcScreenApp.Items.Label).Contains('Home screen') -and
+        @($ui.MirroringPcScreenApp.Items.Label).Contains('Settings  (com.android.settings)') -and
+        (Get-PcScreenAppValue) -eq '')))
+    $file = [IO.Path]::GetTempFileName()
+    function Get-PcScreenStateFile { $file }
+    function Invoke-DeviceShell { }
+    function Read-PcScreenPhone { $state }
+    $state = @{ DensityRead = $true; PhysicalSize = ''; Size = ''; Density = ''; AutoRotation = '1'; UserRotation = '0'; IgnoreOrientation = '' }
+    try {
+        $state | ConvertTo-Json | Set-Content -LiteralPath $file
+        Say ("  offline keeps backup   {0}" -f (Mark (
+            -not (Restore-PcScreen -Serial mock) -and (Test-Path -LiteralPath $file))))
+        $state.PhysicalSize = '1080x2400'
+        Say ("  verified recovery clears backup   {0}" -f (Mark (
+            (Restore-PcScreen -Serial mock) -and -not (Test-Path -LiteralPath $file))))
+    } finally { [IO.File]::Delete($file) }
+}

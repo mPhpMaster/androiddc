@@ -9,6 +9,13 @@ foreach ($source in @('androiddc.ps1', 'nova/pages/Files.ps1')) {
         if ($errors) { throw "$source does not parse" }
         foreach ($name in @('Update-FileList', 'Open-FileEntry', 'Join-DevicePath')) {
             $node = $ast.Find({ param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq $name }, $true)
+            if (-not $node -and $source -eq 'nova/pages/Files.ps1') {
+                $library = Join-Path $root 'nova/lib/FileBrowsing.ps1'
+                $browse = [Management.Automation.Language.Parser]::ParseFile($library, [ref]$tokens, [ref]$errors)
+                if ($errors) { throw "$library does not parse" }
+                $node = $browse.Find({ param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq $name }, $true)
+            }
+            if (-not $node) { throw "Missing $name in $source" }
             Invoke-Expression $node.Extent.Text
         }
         function Get-TargetSerial { 'fake' }

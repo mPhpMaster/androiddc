@@ -24,13 +24,13 @@ function Update-AutomationNavTitle {
     param([int]$Count = -1)
     if (-not (Test-AutomationShared) -or -not $automationPage.Nav) { return }
     if ($Count -lt 0) { $Count = @(Read-AutomationRules).Count }
-    $automationPage.Nav.Content = if ($Count -gt 0) { "Automation ($Count)" } else { 'Automation' }
+    $automationPage.Nav.Content = if ($Count -gt 0) { "$(Get-UiLabel Automation) ($Count)" } else { Get-UiLabel Automation }
 }
 
 function Update-AutomationPage {
     # the rules as the file has them now, and whether AndroidDC starts with Windows
     if (-not (Test-AutomationShared)) {
-        $ui.AutomationHint.Text = 'shared\Automation.ps1 is not in the project folder: no rules and no start with Windows.'
+        $ui.AutomationHint.Text = Get-UiLabel 'shared\Automation.ps1 is not in the project folder: no rules and no start with Windows.'
         foreach ($name in @('AutomationStartup', 'AutomationAdd', 'AutomationRun', 'AutomationRemove', 'AutomationEnabled', 'AutomationApp')) {
             $ui[$name].IsEnabled = $false
         }
@@ -87,6 +87,9 @@ function Show-AutomationRule {
             $box.IsChecked = ($ids -contains "$($box.Tag)")
             $box.IsEnabled = ($null -ne $rule)
         }
+        $ui.AutomationEvent.SelectedItem = if ($rule) { $rule.Trigger } else { 'Connected' }
+        $ui.AutomationMatch.Text = if ($rule) { $rule.Match } else { '' }
+        $ui.AutomationMin.Text = if ($rule) { "$($rule.MinimumBattery)" } else { '0' }
         $ui.AutomationApp.Text = $app
         $ui.AutomationEnabled.IsChecked = ($null -ne $rule -and $rule.Enabled)
         foreach ($name in @('AutomationApp', 'AutomationEnabled', 'AutomationRun', 'AutomationRemove')) {
@@ -112,6 +115,10 @@ function Save-AutomationPageRule {
         $id = "$($box.Tag)"
         $actions += [PSCustomObject]@{ Id = $id; Value = $(if ($id -eq 'app') { $ui.AutomationApp.Text.Trim() } else { '' }) }
     }
+    if ($ui.AutomationMin.Text -notmatch '^(100|[0-9]{1,2})$') { Show-Toast 'Use a battery level from 0 to 100' warn; return }
+    $rule.MinimumBattery = [int]$ui.AutomationMin.Text
+    $rule.Trigger = "$($ui.AutomationEvent.SelectedItem)"
+    $rule.Match = $ui.AutomationMatch.Text.Trim()
     $rule.Actions = $actions
     $rule.Enabled = [bool]$ui.AutomationEnabled.IsChecked
     if (-not (Save-AutomationRules -Rules $script:automationRules)) { return }
@@ -141,7 +148,7 @@ function Add-AutomationPageRule {
     if ($problem) { Write-Log "Automation: the rules file could not be read: $problem" $colorBad; return }
     if (-not (Get-AutomationRule -Rules $rules -Serial $device.Serial)) {
         $name = if ($device.Model) { "$($device.Model)" } else { $device.Serial }
-        $rules += [PSCustomObject]@{ Serial = $device.Serial; Name = $name; Enabled = $true; Actions = @() }
+        $rules += [PSCustomObject]@{ Serial = $device.Serial; Name = $name; Enabled = $true; Trigger='Connected'; Match=''; MinimumBattery=0; Actions = @() }
         if (-not (Save-AutomationRules -Rules $rules)) { return }
         Write-Log "Automation: a rule for $name ($($device.Serial)). Switch on what should happen when it is plugged in." $colorGood
     }
@@ -183,7 +190,7 @@ if (Test-AutomationShared) {
     # one switch per action, in the order a rule runs them
     foreach ($automationAction in @(Get-AutomationActionList)) {
         $box = New-Object System.Windows.Controls.CheckBox
-        $box.Content = "$($automationAction.Group): $($automationAction.Label)"
+        $box.Content = "$(Get-UiLabel $automationAction.Group): $(Get-UiLabel $automationAction.Label)"
         $box.Tag = $automationAction.Id
         $box.Margin = New-Object System.Windows.Thickness(0, 3, 0, 3)
         $box.Add_Click({ Save-AutomationPageRule })
@@ -201,3 +208,8 @@ $ui.AutomationRemove.Add_Click({ Remove-AutomationPageRule })
 $ui.AutomationStartup.Add_Click({ Set-AutomationPageStartup })
 $ui.AutomationStartClassic.Add_Checked({ if ($ui.AutomationStartup.IsChecked) { Set-AutomationPageStartup } })
 $ui.AutomationStartNova.Add_Checked({ if ($ui.AutomationStartup.IsChecked) { Set-AutomationPageStartup } })
+
+$ui.AutomationEvent.ItemsSource = $script:ruleEvents
+$ui.AutomationEvent.Add_SelectionChanged({ Save-AutomationPageRule })
+$ui.AutomationMatch.Add_LostFocus({ Save-AutomationPageRule })
+$ui.AutomationMin.Add_LostFocus({ Save-AutomationPageRule })

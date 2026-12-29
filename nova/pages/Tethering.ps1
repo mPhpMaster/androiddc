@@ -79,7 +79,7 @@ function Set-TetheringRunning {
         $ui.TetheringState.Foreground = Get-Resource 'Success'
         Set-SharingState -Target $Target
     } else {
-        $ui.TetheringState.Text = 'Sharing: off'
+        $ui.TetheringState.Text = Get-UiLabel 'Sharing: off'
         $ui.TetheringState.Foreground = Get-Resource 'MutedText'
         Set-SharingState -Target ''
     }
@@ -503,7 +503,7 @@ function Get-AdapterAddress {
 function Show-TetherAdapters {
     $adapters = @(Get-TetherAdapters)
     if ($adapters.Count -eq 0) {
-        $ui.TetheringUsbStatus.Text = 'PC side: no USB tethering adapter found.'
+        $ui.TetheringUsbStatus.Text = Get-UiLabel 'PC side: no USB tethering adapter found.'
         $ui.TetheringUsbStatus.Foreground = Get-Resource 'Danger'
         Write-Log 'No RNDIS/Android tethering adapter on the PC yet.' $colorWarn
         return $null
@@ -518,13 +518,13 @@ function Show-TetherAdapters {
     $up = @($adapters | Where-Object { $_.Status -eq 'Up' })
     if ($up.Count -gt 0) {
         $address = Get-AdapterAddress -Adapter $up[0]
-        $ui.TetheringUsbStatus.Text = "PC side: $($up[0].Name) is up ($($up[0].InterfaceDescription))" +
+        $ui.TetheringUsbStatus.Text = "$(Get-UiLabel 'PC side'): $($up[0].Name) $(Get-UiLabel 'is up') ($($up[0].InterfaceDescription))" +
             $(if ($address) { " - $address" } else { '' })
         $ui.TetheringUsbStatus.Foreground = Get-Resource 'Success'
         return $up[0]
     }
 
-    $ui.TetheringUsbStatus.Text = "PC side: $($adapters[0].Name) present but $($adapters[0].Status)."
+    $ui.TetheringUsbStatus.Text = "$(Get-UiLabel 'PC side'): $($adapters[0].Name) $(Get-UiLabel 'present but') $($adapters[0].Status)."
     $ui.TetheringUsbStatus.Foreground = Get-Resource 'Warning'
     return $null
 }

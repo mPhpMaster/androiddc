@@ -8,7 +8,7 @@ Say '== the page =='
 $null = Wait-Idle -Seconds 60
 Show-Page -Page 'running'
 $null = Wait-Idle -Seconds 60
-$columns = @($ui.RunningList.View.Columns | ForEach-Object { "$($_.Header)" })
+$columns = @($ui.RunningList.View.Columns | ForEach-Object { if ($_.Header -is [string]) { $_.Header } else { $_.Header.Content } })
 Say ("columns: {0}   {1}" -f ($columns -join ', '), (Mark ($columns.Count -eq 7 -and $columns[0] -eq 'PROCESS')))
 Say ("right-click menu has the button actions ({0} entries)   {1}" -f $ui.RunningList.ContextMenu.Items.Count,
     (Mark ($ui.RunningList.ContextMenu.Items.Count -eq 6)))

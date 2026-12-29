@@ -103,6 +103,10 @@ function Initialize-Tray {
             $null = $menu.Items.Add($script:trayCameraItem)
         }
         $null = $menu.Items.Add((New-Object System.Windows.Forms.ToolStripSeparator))
+        if (Get-Command Show-QuickLauncher -CommandType Function -ErrorAction SilentlyContinue) {
+            $script:trayQuickItem = $menu.Items.Add('Quick launcher')
+            $script:trayQuickItem.Add_Click({ Show-TrayWindow; Show-QuickLauncher })
+        }
         $script:trayShowItem = $menu.Items.Add('Show the window')
         $script:trayHideItem = $menu.Items.Add('Hide to the tray')
         $null = $menu.Items.Add((New-Object System.Windows.Forms.ToolStripSeparator))
@@ -116,6 +120,10 @@ function Initialize-Tray {
         $exitItem.Add_Click({ if ($script:trayOnExit) { Show-TrayWindow; & $script:trayOnExit } })
         $menu.Add_Opening({ Update-TrayMenu })
         Update-TrayMenu
+        if (Get-Command Set-NovaTrayLabels -CommandType Function -ErrorAction SilentlyContinue) {
+            Set-NovaTrayLabels $menu
+            $menu.Add_Opening({ Set-NovaTrayLabels $this })
+        }
         $icon.ContextMenuStrip = $menu
         $icon.Add_MouseClick({
             param($sender, $eventArgs)

@@ -24,7 +24,9 @@
                      Text="Refresh reads the apps of the selected phone"/>
         </StackPanel>
         <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-          <Grid Width="250" VerticalAlignment="Center">
+          <ComboBox x:Name="AppsScope" Width="115" Margin="0,0,8,0"/>
+          <CheckBox x:Name="AppsGrid"  Content="Grid" Margin="0,0,12,0" VerticalAlignment="Center"/>
+          <Grid Width="210"  VerticalAlignment="Center">
             <TextBox x:Name="AppsFilter"
                      ToolTip="Type to filter the list by name or package - the text itself, not a pattern. Enter reads the list again."/>
             <TextBlock Text="Filter by name or package" IsHitTestVisible="False" Margin="11,0,0,0" VerticalAlignment="Center"
@@ -49,10 +51,31 @@
       </Grid>
 
       <ListView x:Name="AppsList" Grid.Row="1" SelectionMode="Extended">
+        <ListView.Resources>
+          <ItemsPanelTemplate x:Key="Tiles"><WrapPanel/></ItemsPanelTemplate>
+          <DataTemplate x:Key="Tile">
+            <StackPanel Width="112" Margin="2,8" ToolTip="{Binding Package}">
+              <Image Width="44" Height="44" Source="{Binding Icon}"/>
+              <TextBlock Text="{Binding Display}" TextAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,5,0,0"/>
+            </StackPanel>
+          </DataTemplate>
+        </ListView.Resources>
         <ListView.View>
           <GridView>
             <!-- the name first: a package tells nobody which app it is -->
-            <GridViewColumn Header="NAME" Width="230" DisplayMemberBinding="{Binding Name}"/>
+            <GridViewColumn Width="230">
+              <GridViewColumn.Header>
+                <GridViewColumnHeader Content="NAME" Tag="Name"/>
+              </GridViewColumn.Header>
+              <GridViewColumn.CellTemplate>
+                <DataTemplate>
+                  <DockPanel>
+                    <Image Width="20" Height="20" Margin="0,0,7,0" Source="{Binding Icon}"/>
+                    <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                  </DockPanel>
+                </DataTemplate>
+              </GridViewColumn.CellTemplate>
+            </GridViewColumn>
             <GridViewColumn Header="PACKAGE" Width="300" DisplayMemberBinding="{Binding Package}"/>
             <GridViewColumn Header="VERSION" Width="100" DisplayMemberBinding="{Binding Version}"/>
             <GridViewColumn Header="TYPE" Width="80" DisplayMemberBinding="{Binding Type}"/>
@@ -74,7 +97,13 @@
         <Button x:Name="AppsExport" Content="Export list..." Margin="0,4,8,0"
                 ToolTip="Save the listed packages as CSV, the name as a last, quoted column"/>
         <Border Width="1" Height="22" Background="{StaticResource Border}" Margin="4,4,12,0" VerticalAlignment="Center"/>
-        <Button x:Name="AppsUninstall" Style="{StaticResource DangerButton}" Content="Uninstall" Margin="0,4,8,0"
+        <Button x:Name="AppsShortcut" Content="Desktop shortcut" Margin="0,4,8,0"/>
+        <Button x:Name="AppsExtract" Content="Extract APK" Margin="0,4,8,0"/>
+        <Button x:Name="AppsStar" Content="Toggle favorite" Margin="0,4,8,0"/>
+        <Button x:Name="AppsCompare" Content="Compare phones" Margin="0,4,8,0"/>
+        <Button x:Name="AppsTransfer"  Content="Send to phone" Margin="0,4,8,0"/>
+        <Button x:Name="AppsDetails" Content="Permissions" Margin="0,4,8,0"/>
+        <Button x:Name="AppsUninstall"  Style="{StaticResource DangerButton}" Content="Uninstall" Margin="0,4,8,0"
                 ToolTip="Uninstall the selected apps from the phone, after a question"/>
       </WrapPanel>
     </Grid>

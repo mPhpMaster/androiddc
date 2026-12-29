@@ -2,6 +2,29 @@
 
 [← back to the README](README.md)
 
+## 1.11.0
+
+Download **AndroidDC-1.11.0-win64.zip**, extract it to a new folder and open **androiddc-nova.vbs**. The Windows x64 package includes scrcpy 4.1 and gnirehtet 2.5.1. Use **androiddc.vbs** for the classic window.
+
+### What's new
+
+- **Devices and Sessions** group confirmed USB and Wi-Fi connections, remember preferred routes and let you move, resize, restart or mute individual windows.
+- **Mirroring** adds virtual displays, independent app windows, six presets and per-monitor settings. Right-click Mirror for settings or a device for connection and DPI options.
+- **Arabic and themes** are available through Ctrl+K, Appearance. Restart to apply the change. Android output and some dynamic messages appear in English.
+- **Apps and files** gain icons, favorites, recent apps, a two-pane file browser, duplicate detection and a transfer queue. Individual file replacements are checked before publishing the copy.
+- **Backup** adds schedules while Nova is open and an optional encrypted vault. The vault reuses identical blocks and requires the same Windows account to restore. Keep the entire vault folder. Original and extracted ZIP files are unencrypted.
+- **Automation and updates** add event triggers, battery conditions and optional daily release checks at startup. Updates open in a separate folder with a shortcut back to the previous installation.
+
+### Display recovery
+
+Closing a mirror triggers automatic display restoration. Tested on a vivo V2025 running Android 13 over USB and Wi-Fi. The phone returned to its original 1080×2400 resolution, 440 DPI and automatic rotation. If a disconnection interrupts recovery, reconnect and use **Reset phone screen** in Mirroring.
+
+### Install with PowerShell
+
+```powershell
+irm https://raw.githubusercontent.com/mPhpMaster/androiddc/main/install.ps1 | iex
+```
+
 ## 1.10.0
 
 **The phone as a PC screen**, in both windows, and **AndroidDC installed in one line**.

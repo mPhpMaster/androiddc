@@ -71,6 +71,8 @@
         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
           <Button x:Name="BackupRun" Style="{StaticResource Primary}" Content="Back up now ..."
                   ToolTip="Asks where to keep it, then writes one .zip named after this phone and the time"/>
+          <Button x:Name="BackupVault" Content="Encrypted vault" Margin="8,0,0,0"/>
+          <Button x:Name="BackupSchedule"  Content="Schedule" Margin="8,0,0,0"/>
           <Button x:Name="BackupCancel" Content="Cancel" Margin="8,0,0,0" IsEnabled="False"
                   ToolTip="Stops the backup or the restore where it is; what was already done stays"/>
         </StackPanel>
@@ -294,7 +296,19 @@
                       ToolTip="The apps in the backup. The ones this phone does not have are picked out for you - press Install picked apps below">
               <ListView.View>
                 <GridView>
-                  <GridViewColumn Header="APP" Width="200" DisplayMemberBinding="{Binding Shown}"/>
+                  <GridViewColumn Width="200">
+                    <GridViewColumn.Header>
+                      <GridViewColumnHeader Content="APP" Tag="Shown"/>
+                    </GridViewColumn.Header>
+                    <GridViewColumn.CellTemplate>
+                      <DataTemplate>
+                        <DockPanel>
+                          <Image Width="20" Height="20" Margin="0,0,7,0" Source="{Binding Icon}"/>
+                          <TextBlock Text="{Binding Shown}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                        </DockPanel>
+                      </DataTemplate>
+                    </GridViewColumn.CellTemplate>
+                  </GridViewColumn>
                   <GridViewColumn Header="PACKAGE" Width="250" DisplayMemberBinding="{Binding Package}"/>
                   <GridViewColumn Header="IN THE BACKUP" Width="120" DisplayMemberBinding="{Binding Held}"/>
                   <GridViewColumn Header="SIZE" Width="90" DisplayMemberBinding="{Binding Size}"/>

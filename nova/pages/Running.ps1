@@ -133,6 +133,7 @@ function Update-RunningView {
         if ($row.State -like 'fg*' -or $row.State -like 'vis*' -or $row.State -like 'top*') { $brush = $green }
         elseif ($row.State -like 'cch*' -or $row.State -like 'empty*') { $brush = $grey }
         $item = [PSCustomObject]@{
+            Icon = Get-AppIcon $script:runningSerial ($row.Name -split ':')[0]
             Name = $row.Name; Pid = $row.Pid; State = $row.State; Kind = $row.Kind
             Cpu = $row.Cpu; Memory = $row.Memory; User = $row.User
             CpuText = ('{0:N1}' -f $row.Cpu); MemoryText = ('{0:N1}' -f $row.Memory); Brush = $brush
@@ -142,7 +143,7 @@ function Update-RunningView {
     }
 
     if ($script:runningSerial) {
-        $ui.RunningInfo.Text = "$($script:runningItems.Count) processes  |  $($script:runningFree)"
+        $ui.RunningInfo.Text = "$($script:runningItems.Count) $(Get-UiLabel 'processes')  |  $($script:runningFree)"
     }
 }
 
@@ -151,6 +152,7 @@ function Update-RunningList {
     if (-not $serial) { return }
 
     $rows = @(Get-RunningProcesses -Serial $serial)
+    Read-PcIcons $serial @($rows | ForEach-Object { ($_.Name -split ':')[0] } | Where-Object { $_ -like '*.*' })
     $free = (Invoke-DeviceShell -Serial $serial -CommandArguments @(
         'cat /proc/meminfo | grep MemAvailable')).Text
     # another phone may have been picked while those were read
@@ -300,8 +302,9 @@ $ui.RunningList.AddHandler([System.Windows.Controls.GridViewColumnHeader]::Click
     $header = $eventArgs.OriginalSource
     if ($header -isnot [System.Windows.Controls.GridViewColumnHeader] -or -not $header.Column) { return }
     $binding = $header.Column.DisplayMemberBinding
-    if (-not $binding) { return }
-    $column = switch ($binding.Path.Path) { 'CpuText' { 'Cpu' } 'MemoryText' { 'Memory' } default { $binding.Path.Path } }
+    $path = if ($binding) { $binding.Path.Path } else { $header.Tag }
+    if (-not $path) { return }
+    $column = switch ($path) { 'CpuText' { 'Cpu' } 'MemoryText' { 'Memory' } default { $path } }
     if ($script:runningSortColumn -eq $column) {
         $script:runningSortDescending = -not $script:runningSortDescending
     } else {

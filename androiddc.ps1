@@ -43,7 +43,7 @@ $scriptRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
 # half seconds it stands in for start here
 . (Join-Path $scriptRoot 'shared\Splash.ps1')
 # the release this file is; CHANGELOG.md says what each one changed
-$appVersion = '1.10.0'
+$appVersion = '1.11.0'
 $packageName = 'com.genymobile.gnirehtet'
 $settingsPath = Join-Path $env:APPDATA 'AndroidDC\settings.json'
 $legacySettingsPath = Join-Path $env:APPDATA 'gnirehtet-gui\settings.json'
@@ -62,6 +62,8 @@ Update-Splash -Text 'Reading the shared parts ...' -Percent 10
 . (Join-Path $scriptRoot 'shared\Wifi.ps1')
 . (Join-Path $scriptRoot 'shared\VirtualCamera.ps1')
 . (Join-Path $scriptRoot 'shared\PcScreen.ps1')
+. (Join-Path $scriptRoot 'shared\AppIcons.ps1')
+. (Join-Path $scriptRoot 'shared\ClassicAppIcons.ps1')
 . (Join-Path $scriptRoot 'shared\Clipboard.ps1')
 . (Join-Path $scriptRoot 'shared\Ftp.ps1')
 . (Join-Path $scriptRoot 'shared\FtpClassicPage.ps1')
@@ -1504,8 +1506,8 @@ $grpPcScreen.Controls.Add($lblPcScreenSize)
 
 $cmbPcScreenSize = New-Object System.Windows.Forms.ComboBox
 $cmbPcScreenSize.DropDownStyle = 'DropDownList'
-$null = $cmbPcScreenSize.Items.AddRange(@('Small', 'Medium', 'Large'))
-$cmbPcScreenSize.SelectedItem = 'Medium'
+$null = $cmbPcScreenSize.Items.AddRange(@('Device', 'Small', 'Medium', 'Large'))
+$cmbPcScreenSize.SelectedItem = 'Device'
 $grpPcScreen.Controls.Add($cmbPcScreenSize)
 $toolTip.SetToolTip($cmbPcScreenSize, "How big the phone's buttons and text are on the monitor (Android's density: 160, 240, 320)")
 
@@ -4607,7 +4609,7 @@ function Get-SelectedSerials {
     foreach ($item in $lstDevices.SelectedItems) {
         if ($item.SubItems[4].Text -eq 'device') { $serials += $item.Text }
     }
-    return $serials
+    return Select-PhoneRoutes $serials
 }
 
 function Get-TargetSerial {
@@ -4638,6 +4640,7 @@ function Update-DeviceList {
             $installed = '-'
             $release = '-'
             if ($device.State -eq 'device') {
+                Update-PhoneIdentity $device.Serial
                 # the strip says which phone of how many, not just "working"
                 $readIndex++
                 if ($found.Count -gt 1) { $script:busyWhat = "reading phone $readIndex of $($found.Count)" }
@@ -5287,6 +5290,8 @@ function Update-PcScreenApps {
     $serial = Get-TargetSerial
     if (-not $serial) { return }
     $names = Get-AppLabels -Serial $serial
+    Read-PcIcons $serial $names.Keys
+    $cmbPcScreenApp.Tag = $serial
     $typed = $cmbPcScreenApp.Text
     $cmbPcScreenApp.BeginUpdate()
     $cmbPcScreenApp.Items.Clear()
@@ -5309,7 +5314,7 @@ function Start-PcScreenMirror {
     $monitor = Get-PcScreenMonitor
     if (-not $monitor) { Update-PcScreenMonitors; $monitor = Get-PcScreenMonitor }
     $density = $script:pcScreenSizes["$($cmbPcScreenSize.SelectedItem)"]
-    if (-not $density) { $density = 240 }
+    if (-not $density) { $density = 0 }
     $app = Get-PcScreenAppValue
     Write-Log "Putting $serial on screen $($monitor.Number) as a PC screen ..." $colorStep
     $btnPcScreenStart.Enabled = $false
@@ -5344,9 +5349,11 @@ function Reset-PcScreenPhone {
 $pcScreenTimer = New-Object System.Windows.Forms.Timer
 $pcScreenTimer.Interval = 1500
 $pcScreenTimer.Add_Tick({
-    if ((Update-PcScreen) -ne 'on') {
+    $status = Update-PcScreen
+    if ($status -ne 'on') {
         $pcScreenTimer.Stop()
         Update-PcScreenButtons
+        if ($status -ne 'ended') { return }
         Write-Log 'The PC screen closed; the phone screen is back as it was.' $colorInfo
     }
 })
@@ -5370,6 +5377,8 @@ function Update-StartAppChoices {
     if (-not $serial) { return }
 
     $names = Get-AppLabels -Serial $serial
+    Read-PcIcons $serial $names.Keys
+    $cmbStartApp.Tag = $serial
     $typed = $cmbStartApp.Text
     $cmbStartApp.BeginUpdate()
     $cmbStartApp.Items.Clear()
@@ -5649,6 +5658,7 @@ function Start-Scrcpy {
             -NoNewWindow -RedirectStandardOutput $stdout -RedirectStandardError $stderr
         $null = $process.Handle
         $script:scrcpyProcesses += $process
+        if (-not $chkOtg.Checked -and $arguments -notcontains '--no-window') { $null = Watch-DisplayWindow -Process $process -Serial $current }
 
         # give it a moment: a bad option or a busy device makes it quit at once
         Wait-Pumped -Milliseconds 2500
@@ -6945,6 +6955,7 @@ function Update-AppList {
     $script:appLabelsSeen[$serial] = $installed
     $named = 0
 
+    Read-PcIcons $serial @([regex]::Matches($listed,'package:(\S+)') | ForEach-Object { $_.Groups[1].Value })
     $lstApps.BeginUpdate()
     try {
         $lstApps.Items.Clear()
@@ -6962,6 +6973,7 @@ function Update-AppList {
             $null = $item.SubItems.Add($(if ($disabledPackages -contains $package) { 'disabled' } else { 'enabled' }))
             $null = $item.SubItems.Add($name)
             if ($name) { $named++ }
+            $item.ImageKey = Get-ClassicIconKey $serial $package
             $null = $lstApps.Items.Add($item)
         }
     } finally {
@@ -7011,6 +7023,7 @@ function Start-App {
                 -NoNewWindow -RedirectStandardOutput $stdout -RedirectStandardError $stderr
             $null = $process.Handle
             $script:scrcpyProcesses += $process
+            $null = Watch-DisplayWindow -Process $process -Serial $serial
             Wait-Pumped -Milliseconds 2500
             $process.Refresh()
 
@@ -8082,6 +8095,7 @@ function Start-Camera {
         -NoNewWindow -RedirectStandardOutput $stdout -RedirectStandardError $stderr
     $null = $process.Handle
     $script:cameraProcesses += $process
+    $null = Watch-DisplayWindow -Process $process -Serial $serial
     $script:scrcpyProcesses += $process
 
     Wait-Pumped -Milliseconds 3000
@@ -9110,20 +9124,11 @@ function Move-FilesToPc {
             continue
         }
 
-        # only delete once the copy is really here and the size matches
         $local = Join-Path $destination $row.Name
-        if (-not (Test-Path -LiteralPath $local)) {
-            Write-Log '  the copy is not on the PC, nothing deleted.' $colorBad
+        if (-not (Test-TransferCopy $serial $row.Path $local -Directory:$row.IsDirectory)) {
+            Write-Log 'Verification failed. The phone copy was kept.' $colorBad
             continue
         }
-        if (-not $row.IsDirectory) {
-            $localSize = (Get-Item -LiteralPath $local).Length
-            if ($remoteSize -ge 0 -and $localSize -ne $remoteSize) {
-                Write-Log "  size mismatch (phone $remoteSize, PC $localSize) - nothing deleted." $colorBad
-                continue
-            }
-        }
-
         $arguments = if ($row.IsDirectory) { @('rm', '-rf', (Quote-DeviceArgument $row.Path)) }
                      else { @('rm', '-f', (Quote-DeviceArgument $row.Path)) }
         $remove = Invoke-DeviceShell -Serial $serial -CommandArguments $arguments
@@ -9167,8 +9172,8 @@ function Move-FilesToPhone {
 
         $localSize = (Get-Item -LiteralPath $file).Length
         $remoteSize = Get-DeviceFileSize -Serial $serial -Path $target
-        if ($remoteSize -ne $localSize) {
-            Write-Log "  size mismatch (PC $localSize, phone $remoteSize) - the PC file is kept." $colorBad
+        if ($remoteSize -ne $localSize -or -not (Test-TransferCopy $serial $target $file)) {
+            Write-Log "  verification failed (PC $localSize, phone $remoteSize) - the PC file is kept." $colorBad
             continue
         }
 
@@ -10279,6 +10284,7 @@ function Update-RunningList {
     if (-not $serial) { return }
 
     $script:runningRows = @(Get-RunningProcesses -Serial $serial)
+    Read-PcIcons $serial @($script:runningRows | ForEach-Object { ($_.Name -split ':')[0] } | Where-Object { $_ -like '*.*' })
 
     $filter = $txtRunningFilter.Text.Trim()
     $rows = $script:runningRows
@@ -10321,6 +10327,7 @@ function Update-RunningList {
                 $item.ForeColor = [System.Drawing.Color]::Gray
             }
             if ($selected -contains $row.Pid) { $item.Selected = $true }
+            $item.ImageKey = Get-ClassicIconKey $serial ($row.Name -split ':')[0]
             $null = $lstRunning.Items.Add($item)
         }
     } finally {
@@ -13019,6 +13026,7 @@ $btnKeyboardLayout.Add_Click({
 })
 $btnScrcpyClose.Add_Click({ Close-Scrcpy })
 $cmbPcScreenMonitor.Add_DropDown({ Update-PcScreenMonitors })
+Initialize-ClassicIcons
 $cmbPcScreenApp.Add_DropDown({ Update-PcScreenApps })
 $btnPcScreenStart.Add_Click({ Start-PcScreenMirror })
 $btnPcScreenStop.Add_Click({ Stop-PcScreenMirror })
@@ -14051,6 +14059,8 @@ function Update-BackupApps {
     try {
         $serial = Get-SelectedSerial
         $script:backupAppRows = @(Get-BackupAppRows -Source $script:backupSource -Serial $(if ($serial) { $serial } else { '' }))
+        $script:backupIconSerial = $serial
+        Read-PcIcons $serial @($script:backupAppRows | ForEach-Object { $_.Package })
         foreach ($row in $script:backupAppRows) {
             if ($row.State -eq 'not on the phone') { $script:backupAppTicked[$row.Package] = $true }
         }
@@ -14074,6 +14084,7 @@ function Show-BackupApps {
         $null = $item.SubItems.Add($(if ($row.State -eq 'on the phone' -and $row.Phone) { "on the phone (version $($row.Phone))" } else { $row.State }))
         # the row itself, so a tick still means this app once the list is filtered
         $item.Tag = $row.Package
+        $item.ImageKey = Get-ClassicIconKey $script:backupIconSerial $row.Package
         $item.Checked = [bool]$script:backupAppTicked[$row.Package]
         $null = $items.Add($item)
         $shown++

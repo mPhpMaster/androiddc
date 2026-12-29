@@ -25,7 +25,7 @@ function Test-UsersDeviceReady {
 function Clear-UserList {
     $script:userRows.Clear()
     $script:usersSerial = $null
-    $ui.UsersState.Text = 'users: unknown'
+    $ui.UsersState.Text = Get-UiLabel 'users: unknown'
 }
 
 function ConvertFrom-UserListText {
@@ -89,9 +89,9 @@ function Update-UserList {
     $script:usersSerial = $serial
 
     $switchLabel = switch ($switcher) { '1' { 'on' } '0' { 'off' } default { 'not set' } }
-    $ui.UsersState.Text = "$($rows.Count) user(s) of at most $maxCount   |   current user: $current   |   user switcher: $switchLabel"
+    $ui.UsersState.Text = "$($rows.Count) $(Get-UiLabel 'user(s) of at most') $maxCount   |   $(Get-UiLabel 'current user'): $current   |   $(Get-UiLabel 'user switcher'): $switchLabel"
     if ($maxCount -eq '1') {
-        $ui.UsersState.Text = "This phone allows a single user only (pm get-max-users = 1)."
+        $ui.UsersState.Text = $(if ($script:arabicText.Count) { Get-UiLabel 'Single user only' } else { 'This phone allows a single user only (pm get-max-users = 1).' })
     }
 }
 

@@ -1,0 +1,35 @@
+<Grid xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+  <DockPanel Margin="0,0,0,12">
+    <Button DockPanel.Dock="Right" Content="New session" x:Name="SessionsNew" Style="{StaticResource Primary}"/>
+    <TextBlock Text="Display sessions" Style="{StaticResource H1}" VerticalAlignment="Center"/>
+  </DockPanel>
+  <ListView x:Name="SessionsList" Grid.Row="1" SelectionMode="Single">
+    <ListView.View><GridView>
+      <GridViewColumn Header="DEVICE" Width="166" DisplayMemberBinding="{Binding Serial}"/>
+      <GridViewColumn Header="MODE" Width="146" DisplayMemberBinding="{Binding Mode}"/>
+      <GridViewColumn Header="WINDOW" Width="220" DisplayMemberBinding="{Binding Title}"/>
+      <GridViewColumn Header="MONITOR" Width="98" DisplayMemberBinding="{Binding Monitor}"/>
+      <GridViewColumn Header="TIME" Width="90" DisplayMemberBinding="{Binding Elapsed}"/>
+      <GridViewColumn Header="CPU" Width="66" DisplayMemberBinding="{Binding Cpu}"/>
+      <GridViewColumn Header="RAM"  Width="96" DisplayMemberBinding="{Binding Memory}"/>
+    </GridView></ListView.View>
+  </ListView>
+  <StackPanel Grid.Row="2">
+    <TextBlock Style="{StaticResource MutedLine}" Text="Windows launched from this copy of Nova" Margin="0,10,0,8"/>
+    <WrapPanel>
+      <Button x:Name="SessionsShow" Content="Show" Margin="0,0,6,6"/>
+      <Button x:Name="SessionsPin" Content="Pin" Margin="0,0,6,6"/>
+      <Button x:Name="SessionsUnpin" Content="Unpin" Margin="0,0,6,6"/>
+      <Button x:Name="SessionsAudio" Content="Mute / unmute" Margin="0,0,6,6"/>
+      <Button x:Name="SessionsMini"  Content="Mini" Margin="0,0,6,6"/>
+      <Button x:Name="SessionsRestore" Content="Restore size" Margin="0,0,6,6"/>
+      <Button x:Name="SessionsPicture" Content="Screenshot" Margin="0,0,6,6"/>
+      <ComboBox x:Name="SessionsMonitor" Width="208" Margin="0,0,6,6" DisplayMemberPath="Label"/>
+      <Button x:Name="SessionsMove" Content="Move" Margin="0,0,6,6"/>
+      <Button x:Name="SessionsGrid" Content="Tile all" Margin="0,0,6,6"/>
+      <Button x:Name="SessionsRestart" Content="Restart" Margin="0,0,6,6"/>
+      <Button x:Name="SessionsStop" Content="Close" Margin="0,0,6,6"/>
+    </WrapPanel>
+  </StackPanel>
+</Grid>

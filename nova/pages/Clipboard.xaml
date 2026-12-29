@@ -67,7 +67,8 @@
                 ToolTip="Puts the picked line back onto this PC's clipboard"/>
         <Button x:Name="ClipboardClear" Grid.Column="1" Content="Clear the list"
                 ToolTip="Empties the list. Nothing here is written to disk anyway"/>
-        <TextBlock Grid.Column="2" Margin="14,0,0,0" VerticalAlignment="Center" Style="{StaticResource MutedLine}"
+        <TextBox Grid.Column="2" x:Name="ClipboardSearch" Width="158" HorizontalAlignment="Left" Margin="10,0,0,0" ToolTip="Search clipboard history"/>
+        <TextBlock Grid.Column="2" Margin="180,0,0,0" VerticalAlignment="Center" Style="{StaticResource MutedLine}"
                    TextTrimming="CharacterEllipsis"
                    Text="Kept in this window only: a clipboard can hold a password, so the activity log is told the length, not the text."/>
       </Grid>

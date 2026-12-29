@@ -18,6 +18,7 @@
 *.exe binary
 *.dll binary
 *.zip binary
+*.jar binary
 # Nova's typefaces: under text=auto a font could be taken for text and have its
 # bytes rewritten as line endings
 *.ttf binary

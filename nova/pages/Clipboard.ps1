@@ -18,7 +18,7 @@ function Test-ClipboardShared {
 
 function Update-ClipboardPage {
     if (-not (Test-ClipboardShared)) {
-        $ui.ClipboardState.Text = 'shared\Clipboard.ps1 is not in the project folder: nothing can be shared from here.'
+        $ui.ClipboardState.Text = Get-UiLabel 'shared\Clipboard.ps1 is not in the project folder: nothing can be shared from here.'
         foreach ($name in @('ClipboardStart', 'ClipboardStop', 'ClipboardSend', 'ClipboardTake')) {
             $ui[$name].IsEnabled = $false
         }
@@ -29,7 +29,7 @@ function Update-ClipboardPage {
     $ui.ClipboardStart.IsEnabled = -not $on
     $ui.ClipboardStop.IsEnabled = $on
     if (-not $on) {
-        $ui.ClipboardState.Text = 'Not sharing.'
+        $ui.ClipboardState.Text = Get-UiLabel 'Not sharing.'
         Update-ClipboardHeader
         return
     }
@@ -52,11 +52,11 @@ function Update-ClipboardHeader {
     if (Test-ClipboardSharing) {
         Set-StatusPill $ui.PillClipboard $ui.PillClipboardText 'clipboard on' 'ok'
         $ui.PillClipboardGlyph.Foreground = Get-Resource 'Success'
-        $ui.PillClipboard.ToolTip = 'Sharing the clipboard. Click to open the page, right-click to stop.'
+        $ui.PillClipboard.ToolTip = Get-UiLabel 'Sharing the clipboard. Click to open the page, right-click to stop.'
     } else {
         Set-StatusPill $ui.PillClipboard $ui.PillClipboardText 'clipboard off' 'plain'
         $ui.PillClipboardGlyph.Foreground = Get-Resource 'MutedText'
-        $ui.PillClipboard.ToolTip = 'Click to open the Clipboard page. Right-click to start sharing with the phones picked.'
+        $ui.PillClipboard.ToolTip = Get-UiLabel 'Click to open the Clipboard page. Right-click to start sharing with the phones picked.'
     }
 }
 
@@ -66,7 +66,8 @@ function Invoke-ClipboardHeaderToggle {
 }
 
 function Update-ClipboardPageList {
-    $ui.ClipboardList.ItemsSource = @(Get-ClipboardEvents)
+    $term = $ui.ClipboardSearch.Text
+    $ui.ClipboardList.ItemsSource = @(Get-ClipboardEvents | Where-Object { -not $term -or (Test-TextContains $_.Line $term) })
 }
 
 function Start-ClipboardPageSharing {
@@ -150,3 +151,5 @@ Register-Cleanup {
 }
 
 Update-ClipboardPage
+
+$ui.ClipboardSearch.Add_TextChanged({ Update-ClipboardPageList })

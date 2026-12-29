@@ -23,9 +23,9 @@ $ui.RadiosBtList.ItemsSource = $script:radiosBtRows
 function Clear-RadiosPage {
     $script:radiosWifiRows.Clear()
     $script:radiosBtRows.Clear()
-    $ui.RadiosWifiState.Text = 'Wi-Fi: unknown'
-    $ui.RadiosBtState.Text = 'Bluetooth: unknown'
-    $ui.RadiosNfcState.Text = 'NFC: unknown'
+    $ui.RadiosWifiState.Text = Get-UiLabel 'Wi-Fi: unknown'
+    $ui.RadiosBtState.Text = Get-UiLabel 'Bluetooth: unknown'
+    $ui.RadiosNfcState.Text = Get-UiLabel 'NFC: unknown'
     $ui.RadiosNfcInfo.Text = ''
 }
 
@@ -469,7 +469,7 @@ function Update-BluetoothList {
     if (-not $serial) { return }
 
     if ((Get-RadioFeature -Serial $serial) -notmatch 'android\.hardware\.bluetooth') {
-        $ui.RadiosBtState.Text = 'Bluetooth: this device reports no Bluetooth hardware'
+        $ui.RadiosBtState.Text = Get-UiLabel 'Bluetooth: this device reports no Bluetooth hardware'
         return
     }
 
@@ -482,11 +482,11 @@ function Update-BluetoothList {
 
     $live = @($rows | Where-Object { $_.Bond -eq 'connected' })
     if ($enabled -ne 'true') {
-        $ui.RadiosBtState.Text = 'Bluetooth: off'
+        $ui.RadiosBtState.Text = Get-UiLabel 'Bluetooth: off'
     } elseif ($live.Count -gt 0) {
-        $ui.RadiosBtState.Text = "Bluetooth: on   |   connected to " + (($live | ForEach-Object { $_.Name }) -join ', ')
+        $ui.RadiosBtState.Text = "$(Get-UiLabel 'Bluetooth: on')   |   $(Get-UiLabel 'connected to') " + (($live | ForEach-Object { $_.Name }) -join ', ')
     } else {
-        $ui.RadiosBtState.Text = "Bluetooth: on   |   $($rows.Count) paired, none connected"
+        $ui.RadiosBtState.Text = "$(Get-UiLabel 'Bluetooth: on')   |   $($rows.Count) $(Get-UiLabel 'paired, none connected')"
     }
     Write-Log "$($rows.Count) paired device(s), $($live.Count) connected." $colorInfo
 }
@@ -533,7 +533,7 @@ function Update-NfcState {
     if (-not $serial) { return }
 
     if ((Get-RadioFeature -Serial $serial) -notmatch 'android\.hardware\.nfc') {
-        $ui.RadiosNfcState.Text = 'NFC: not present on this device'
+        $ui.RadiosNfcState.Text = Get-UiLabel 'NFC: not present on this device'
         $ui.RadiosNfcInfo.Text = 'pm list features reports no android.hardware.nfc on this phone.'
         return
     }

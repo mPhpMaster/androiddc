@@ -73,8 +73,11 @@ foreach ($name in $Test) {
 . '$body'
 Say 'TEST DONE'
 "@
-    $settings = Join-Path $work "settings-$name.json"
+    $settings = Join-Path $work "settings-$name-$PID.json"
     if (Test-Path -LiteralPath $settings) { Remove-Item -LiteralPath $settings -Force }
+    if ($name -eq 'appearance') {
+        '{"Theme":"Dark","Language":"Arabic"}' | Set-Content -LiteralPath "$settings.appearance.json" -Encoding UTF8
+    }
     $log = Join-Path $work "$name.out"
 
     $process = Start-Process powershell.exe -PassThru -WindowStyle Hidden -RedirectStandardOutput $log `

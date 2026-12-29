@@ -10,7 +10,7 @@
 #>
 
 $script:appName = 'AndroidDC Nova'
-$script:appVersion = '1.10.0'
+$script:appVersion = '1.11.0'
 $script:packageName = 'com.genymobile.gnirehtet'
 # its own file: the WinForms AndroidDC keeps settings.json, and neither must
 # overwrite the other's keys
@@ -430,38 +430,4 @@ function Format-FileSize {
 
 # --------------------------------------------------------------- settings ----
 
-# Each page registers what it keeps: a name, how to read it from the window
-# and how to put it back. Nothing is written while the program runs; the file
-# is saved when the window closes normally.
-$script:settingHandlers = New-Object System.Collections.ArrayList
-
-function Register-Setting {
-    param([string]$Name, [scriptblock]$Get, [scriptblock]$Set)
-    $null = $script:settingHandlers.Add([PSCustomObject]@{ Name = $Name; Get = $Get; Set = $Set })
-}
-
-function Save-Settings {
-    try {
-        $folder = Split-Path -Parent $script:settingsPath
-        if (-not (Test-Path -LiteralPath $folder)) { $null = New-Item -ItemType Directory -Path $folder -Force }
-        $data = [ordered]@{}
-        foreach ($handler in $script:settingHandlers) {
-            try { $data[$handler.Name] = & $handler.Get } catch { }
-        }
-        $data | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $script:settingsPath -Encoding UTF8
-    } catch {
-        # settings are a convenience: never block the exit on them
-    }
-}
-
-function Restore-Settings {
-    if (-not (Test-Path -LiteralPath $script:settingsPath)) { return }
-    try { $data = Get-Content -LiteralPath $script:settingsPath -Raw | ConvertFrom-Json } catch { return }
-    if ($null -eq $data) { return }
-
-    $names = @($data.PSObject.Properties.Name)
-    foreach ($handler in $script:settingHandlers) {
-        if ($names -notcontains $handler.Name) { continue }
-        try { & $handler.Set $data.($handler.Name) } catch { }
-    }
-}
+. (Join-Path $PSScriptRoot 'SettingsStore.ps1')

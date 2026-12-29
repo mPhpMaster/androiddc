@@ -412,7 +412,7 @@ function Show-DnsState {
 
     $ipv4 = @($state.Servers | Where-Object { $_ -notmatch ':' })
     $shown = if ($ipv4.Count -gt 0) { $ipv4 -join ', ' } elseif ($state.Servers.Count -gt 0) { $state.Servers[0] } else { 'none reported' }
-    $ui.ToolsDnsState.Text = "mode: $label   |   resolvers in use: $shown"
+    $ui.ToolsDnsState.Text = "$(Get-UiLabel 'mode'): $label   |   $(Get-UiLabel 'resolvers in use'): $shown"
     $script:toolsDnsSerial = $serial
 
     # keep the controls in step with the phone
@@ -942,7 +942,7 @@ function Reset-RootAvailability {
     # marks read from one phone must not be read later as another phone's answer
     $script:rootCheckedSerial = $null
     if ($ui.ToolsRootState.Text -eq 'not checked yet') { return }
-    $ui.ToolsRootState.Text = 'not checked yet'
+    $ui.ToolsRootState.Text = Get-UiLabel 'not checked yet'
     $ui.ToolsRootState.Foreground = Get-Resource 'MutedText'
     foreach ($entry in $script:rootButtons) {
         Set-ToolsRootMark -Entry $entry -Possible $false
@@ -1062,7 +1062,7 @@ function Update-RootAvailability {
         guessing. A retail phone answers "user" and everything stays off.
     #>
     $serial = Get-TargetSerial
-    if (-not $serial) { $ui.ToolsRootState.Text = 'select a device first'; return }
+    if (-not $serial) { $ui.ToolsRootState.Text = Get-UiLabel 'select a device first'; return }
 
     $buildType = (Invoke-DeviceShell -Serial $serial -CommandArguments @('getprop', 'ro.build.type')).Text.Trim()
     $debuggable = (Invoke-DeviceShell -Serial $serial -CommandArguments @('getprop', 'ro.debuggable')).Text.Trim()

@@ -148,7 +148,7 @@ function Show-DeviceTab {
 
     if (-not (Test-PageShown -Key 'overview')) { Show-Page -Page 'overview' }
     $ui.OverviewDetailsHint.Visibility = 'Collapsed'
-    $ui.OverviewDetails.Text = "reading $serial ..."
+    $ui.OverviewDetails.Text = "$(Get-UiLabel 'reading') $serial ..."
 
     $report = Get-DeviceReport -Serial $serial
     if ((Get-SelectedSerial) -ne $serial) { return }

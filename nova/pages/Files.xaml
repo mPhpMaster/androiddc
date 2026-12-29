@@ -121,7 +121,25 @@
   </Border>
 
   <!-- ============================================================ the list == -->
-  <ListView x:Name="FilesList" Grid.Row="1" Margin="0,6,0,0" SelectionMode="Extended">
+  <DockPanel Grid.Row="1">
+    <DockPanel x:Name="FilesPcPane" DockPanel.Dock="Left" Visibility="Collapsed" Width="322" Margin="0,6,8,0">
+      <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,5">
+        <Button x:Name="FilesPcUp" Content="Up" Margin="0,0,5,0"/>
+        <Button x:Name="FilesCompare" Content="Compare" Margin="0,0,5,0"/>
+        <Button x:Name="FilesPcSend" Content="Send selected"/>
+      </StackPanel>
+      <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,6">
+        <Button x:Name="FilesDuplicates" Content="Duplicates" Margin="0,0,6,0"/>
+        <Button x:Name="FilesOtherPhone" Content="Phone to phone"/>
+      </WrapPanel>
+      <ListView x:Name="FilesPcList"  SelectionMode="Extended">
+        <ListView.View><GridView>
+          <GridViewColumn Header="PC" Width="211" DisplayMemberBinding="{Binding Name}"/>
+          <GridViewColumn Header="TYPE" Width="78" DisplayMemberBinding="{Binding Extension}"/>
+        </GridView></ListView.View>
+      </ListView>
+    </DockPanel>
+  <ListView x:Name="FilesList"  Margin="0,6,0,0" SelectionMode="Extended">
     <ListView.View>
       <GridView>
         <GridViewColumn Header="NAME" Width="310">
@@ -144,6 +162,7 @@
       </GridView>
     </ListView.View>
   </ListView>
+  </DockPanel>
 
   <!-- ===================================================== the slim line == -->
   <Grid Grid.Row="2" Margin="0,3,0,0" Height="26">
@@ -152,6 +171,9 @@
       <ColumnDefinition Width="*"/>
     </Grid.ColumnDefinitions>
     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+      <CheckBox x:Name="FilesDual" Content="PC pane" Margin="0,0,8,0" VerticalAlignment="Center"/>
+      <Button x:Name="FilesTrash" Style="{StaticResource FilesLink}" Content="Move to trash"/>
+      <Button x:Name="FilesUndo" Style="{StaticResource FilesLink}" Content="Undo trash"/>
       <Button x:Name="FilesSelectAll" Style="{StaticResource FilesLink}" Content="Select all"
               ToolTip="Select every row in the list (Ctrl+A)"/>
       <Button x:Name="FilesSelectNone" Style="{StaticResource FilesLink}" Content="None"
@@ -171,8 +193,11 @@
       <ProgressBar x:Name="FilesProgress" Minimum="0" Maximum="1000" VerticalAlignment="Center"/>
       <TextBlock x:Name="FilesProgressText" Grid.Column="1" Margin="10,0" FontFamily="{StaticResource MonoFont}" FontSize="11.5"
                  TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
-      <Button x:Name="FilesCancel" Grid.Column="2" Content="Cancel" MinHeight="24" Height="24"
+      <StackPanel Orientation="Horizontal" Grid.Column="2">
+      <Button x:Name="FilesPause" Content="Pause queue" MinHeight="24" Height="24" Margin="0,0,6,0" ToolTip="Pause after the current file"/>
+      <Button x:Name="FilesCancel"  Content="Cancel" MinHeight="24" Height="24"
               ToolTip="Stop the transfer and remove the half written file"/>
+      </StackPanel>
     </Grid>
   </Grid>
 

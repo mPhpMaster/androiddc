@@ -13,7 +13,7 @@ Say '== the page =='
 $null = Wait-Idle -Seconds 60
 Show-Page -Page 'apps'
 $null = Wait-Idle -Seconds 60
-$columns = @($ui.AppsList.View.Columns | ForEach-Object { "$($_.Header)" })
+$columns = @($ui.AppsList.View.Columns | ForEach-Object { if ($_.Header -is [string]) { $_.Header } else { $_.Header.Content } })
 Say ("columns: {0}   {1}" -f ($columns -join ', '), (Mark ($columns[0] -eq 'NAME' -and $columns[1] -eq 'PACKAGE')))
 Say ("right-click menu has the button actions ({0} entries)   {1}" -f $ui.AppsList.ContextMenu.Items.Count,
     (Mark ($ui.AppsList.ContextMenu.Items.Count -eq 8)))

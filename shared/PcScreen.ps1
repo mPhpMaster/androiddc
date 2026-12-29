@@ -17,12 +17,14 @@
     closes. A run that never got to put it back (AndroidDC closed, the cable
     pulled) is put back by the next start, or by Reset phone screen.
 
-    Started from phone-on-display22.ps1, a script of the user's own.
 
     Dot-sourced by both windows. Needs $script:adbPath, $script:scrcpyPath,
     Invoke-DeviceShell, Wait-Pumped and Write-Log from the window.
 #>
 
+. (Join-Path $PSScriptRoot 'DeviceIdentity.ps1')
+$script:pcRestoring = $false
+$script:pcScreenPhysical = $true
 $script:pcScreenProcess = $null
 $script:pcScreenSerial = ''
 $script:pcScreenTitle = 'AndroidDC PC screen'
@@ -102,14 +104,16 @@ function Test-PcScreenRunning {
 function Read-PcScreenPhone {
     # what Start-PcScreen changes, as it is now
     param([string]$Serial)
-    $size = (Invoke-DeviceShell -Serial $Serial -CommandArguments @('wm', 'size')).Text
-    $density = (Invoke-DeviceShell -Serial $Serial -CommandArguments @('wm', 'density')).Text
-    $auto = "$((Invoke-DeviceShell -Serial $Serial -CommandArguments @('settings', 'get', 'system', 'accelerometer_rotation')).Text)".Trim()
-    $user = "$((Invoke-DeviceShell -Serial $Serial -CommandArguments @('settings', 'get', 'system', 'user_rotation')).Text)".Trim()
-    $ignore = (Invoke-DeviceShell -Serial $Serial -CommandArguments @('wm', 'get-ignore-orientation-request')).Text
+    $query = 'wm size; wm density; wm get-ignore-orientation-request; echo AUTO=$(settings get system accelerometer_rotation); echo USER=$(settings get system user_rotation)'
+    $size = (Invoke-DeviceShell -Serial $Serial -CommandArguments @($query)).Text
+    $density = $ignore = $size
+    $auto = if ($size -match 'AUTO=([01])') { $Matches[1] } else { '' }
+    $user = if ($size -match 'USER=([0-3])') { $Matches[1] } else { '' }
     return [ordered]@{
         Size = $(if ($size -match 'Override size:\s*(\d+x\d+)') { $Matches[1] } else { '' })
         PhysicalSize = $(if ($size -match 'Physical size:\s*(\d+x\d+)') { $Matches[1] } else { '' })
+        PhysicalDensity = $(if ($density -match 'Physical density:\s*(\d+)') { $Matches[1] } else { '' })
+        DensityRead = ($density -match 'Physical density:\s*\d+')
         Density = $(if ($density -match 'Override density:\s*(\d+)') { $Matches[1] } else { '' })
         AutoRotation = $(if ($auto -match '^[01]$') { $auto } else { '' })
         UserRotation = $(if ($user -match '^[0-3]$') { $user } else { '' })
@@ -145,31 +149,50 @@ function Restore-PcScreen {
         no size or density override, rotation automatic, apps may choose their
         orientation. Returns whether anything was put back.
     #>
-    param([string]$Serial, [switch]$Defaults)
+    param([string]$Serial, [switch]$Defaults, [switch]$KeepSnapshot)
 
     $file = Get-PcScreenStateFile -Serial $Serial
     $saved = $null
     if (Test-Path -LiteralPath $file) {
-        try { $saved = Get-Content -LiteralPath $file -Raw | ConvertFrom-Json } catch { $saved = $null }
+        try { $saved = Get-Content -LiteralPath $file -Raw | ConvertFrom-Json -ErrorAction Stop } catch { return $false }
+        if (-not $saved) { return $false }
+        if ($saved.PSObject.Properties['PhoneIdentity'] -and $saved.PhoneIdentity) {
+            $currentId = (Invoke-DeviceShell -Serial $Serial -CommandArguments @('getprop','ro.serialno')).Text.Trim()
+            if ($currentId -cne $saved.PhoneIdentity) { return $false }
+        }
     }
     if (-not $saved) {
         if (-not $Defaults) { return $false }
-        $saved = [PSCustomObject]@{ Size = ''; Density = ''; AutoRotation = '1'; UserRotation = '0'; IgnoreOrientation = 'false' }
+        $saved = [PSCustomObject]@{ Size = ''; Density = (Get-DensityPreference $Serial); AutoRotation = '1'; UserRotation = '0'; IgnoreOrientation = 'false' }
     }
 
+    if ($saved.Size -notmatch '^(\d+x\d+)?$' -or $saved.Density -notmatch '^\d*$' -or
+        $saved.IgnoreOrientation -notmatch '^(true|false)?$' -or $saved.UserRotation -notmatch '^[0-3]?$' -or
+        $saved.AutoRotation -notmatch '^[01]?$') { return $false }
     $size = if ($saved.Size) { $saved.Size } else { 'reset' }
     $density = if ($saved.Density) { $saved.Density } else { 'reset' }
-    $null = Invoke-DeviceShell -Serial $Serial -CommandArguments @('wm', 'size', $size)
-    $null = Invoke-DeviceShell -Serial $Serial -CommandArguments @('wm', 'density', $density)
-    if ($saved.IgnoreOrientation) {
-        $null = Invoke-DeviceShell -Serial $Serial -CommandArguments @('wm', 'set-ignore-orientation-request', $saved.IgnoreOrientation)
-    }
+    $commands = @("wm size $size","wm density $density")
+    if ($saved.IgnoreOrientation) { $commands += "wm set-ignore-orientation-request $($saved.IgnoreOrientation)" }
     if ($saved.AutoRotation -eq '1') {
-        Set-PcScreenRotation -Serial $Serial -Rotation 'free' -UserRotation $saved.UserRotation
+        $commands += 'wm user-rotation free'
+        if ($saved.UserRotation) { $commands += "settings put system user_rotation $($saved.UserRotation)" }
+        $commands += 'settings put system accelerometer_rotation 1'
     } elseif ($saved.UserRotation) {
-        Set-PcScreenRotation -Serial $Serial -Rotation $saved.UserRotation
+        $commands += 'settings put system accelerometer_rotation 0'
+        $commands += "settings put system user_rotation $($saved.UserRotation)"
+        $commands += "wm user-rotation lock $($saved.UserRotation)"
     }
-    try { if (Test-Path -LiteralPath $file) { [IO.File]::Delete($file) } } catch { }
+    $null = Invoke-DeviceShell -Serial $Serial -CommandArguments @(($commands -join '; '))
+    $actual = Read-PcScreenPhone -Serial $Serial
+    if (-not $actual.DensityRead -or -not $actual.PhysicalSize -or $actual.Size -ne $saved.Size -or $actual.Density -ne $saved.Density) { return $false }
+    foreach ($key in @('AutoRotation', 'UserRotation', 'IgnoreOrientation')) {
+        if ($saved.$key -and $actual.$key -ne $saved.$key) {
+            if ($key -eq 'IgnoreOrientation' -and -not $actual.$key -and -not (Test-Path -LiteralPath $file)) { continue }
+            return $false
+        }
+    }
+    if ($KeepSnapshot) { return $true }
+    try { if (Test-Path -LiteralPath $file) { [IO.File]::Delete($file) } } catch { return $false }
     return $true
 }
 
@@ -179,9 +202,9 @@ function Start-PcScreen {
         its interface (160 small, 240 medium, 320 large). App: a package to
         open on it, or empty for the home screen. Returns Ok and Message.
     #>
-    param([string]$Serial, $Monitor, [int]$Density = 240, [string]$App = '')
+    param([string]$Serial, $Monitor, [int]$Density = 0, [string]$App = '', [hashtable]$Options = @{})
 
-    if (Test-PcScreenRunning) { return [pscustomobject]@{ Ok = $false; Message = 'The PC screen is on already.' } }
+    if ($script:pcRestoring -or (Test-PcScreenRunning)) { return [pscustomobject]@{ Ok = $false; Message = 'The PC screen is on already.' } }
     if (-not $script:scrcpyPath) { return [pscustomobject]@{ Ok = $false; Message = 'scrcpy.exe was not found.' } }
     if (-not $Monitor) { return [pscustomobject]@{ Ok = $false; Message = 'Pick the screen to use.' } }
     # one open from another AndroidDC window (or a test) owns the phone's
@@ -193,45 +216,75 @@ function Start-PcScreen {
         return [pscustomobject]@{ Ok = $false; Message = 'A PC screen is open already (another AndroidDC window started it): close that one first.' }
     }
 
-    # an earlier run that did not get to put things back: first put them back,
-    # so what is kept now is what the phone really had
-    if (Restore-PcScreen -Serial $Serial) { Write-Log 'Put back the phone screen settings an earlier PC screen left.' $colorInfo }
+    $script:pcScreenPhysical = (-not $Options['Mode'] -or $Options['Mode'] -eq 'Mirror')
+    if ($script:pcScreenPhysical) {
+        $width = if ($Options['Width']) { $Options['Width'] } else { $Monitor.Width }
+        $height = if ($Options['Height']) { $Options['Height'] } else { $Monitor.Height }
+        # an earlier run that did not get to put things back: first put them back,
+        # so what is kept now is what the phone really had
+        if (Restore-PcScreen -Serial $Serial) { Write-Log 'Put back the phone screen settings an earlier PC screen left.' $colorInfo }
 
-    $before = Read-PcScreenPhone -Serial $Serial
-    $file = Get-PcScreenStateFile -Serial $Serial
-    $null = New-Item -ItemType Directory -Force -Path (Split-Path -Parent $file)
-    [IO.File]::WriteAllText($file, ($before | ConvertTo-Json), (New-Object System.Text.UTF8Encoding($false)))
+        $before = Read-PcScreenPhone -Serial $Serial
+        $file = Get-PcScreenStateFile -Serial $Serial
+        if ((Test-Path -LiteralPath $file) -or -not $before.DensityRead -or -not $before.PhysicalSize -or -not $before.AutoRotation -or -not $before.UserRotation) {
+            return [pscustomobject]@{ Ok = $false; Message = 'Cannot confirm the original display settings. Check the connection and retry.' }
+        }
+        $null = New-Item -ItemType Directory -Force -Path (Split-Path -Parent $file)
+        if ($Options['Identity'] -match '^[a-zA-Z0-9_-]+$') {
+            $before['PhoneIdentity'] = $Options['Identity']
+        }
+        $bytes = [Text.Encoding]::UTF8.GetBytes(($before | ConvertTo-Json))
+        $stream = [IO.File]::Open($file,[IO.FileMode]::CreateNew,[IO.FileAccess]::Write,[IO.FileShare]::None)
+        try { $stream.Write($bytes,0,$bytes.Length) } finally { $stream.Dispose() }
 
-    # the monitor turned upright: Android's screen is portrait, and locked to
-    # landscape it is then exactly the monitor's shape
-    $long = [Math]::Max($Monitor.Width, $Monitor.Height)
-    $short = [Math]::Min($Monitor.Width, $Monitor.Height)
-    $landscape = $Monitor.Width -ge $Monitor.Height
-    $null = Invoke-DeviceShell -Serial $Serial -CommandArguments @('wm', 'size', "${short}x${long}")
-    $null = Invoke-DeviceShell -Serial $Serial -CommandArguments @('wm', 'density', "$Density")
-    Set-PcScreenRotation -Serial $Serial -Rotation $(if ($landscape) { '1' } else { '0' })
-    if ($before.IgnoreOrientation) {
-        # a portrait-only app may not turn the screen back upright
-        $null = Invoke-DeviceShell -Serial $Serial -CommandArguments @('wm', 'set-ignore-orientation-request', 'true')
+        if ($Options['Identity'] -match '^[a-zA-Z0-9_-]+$' -and $Serial -match '^[a-zA-Z0-9_.:-]+$') {
+            $guard = Join-Path $PSScriptRoot 'WatchPcScreen.ps1'
+            $stamp = [IO.File]::GetLastWriteTimeUtc($file).Ticks
+            Start-Process powershell.exe -WindowStyle Hidden -ArgumentList @(
+                '-NoProfile','-ExecutionPolicy','Bypass','-File',('"{0}"' -f $guard),$PID,$Serial,$Options['Identity'],$stamp
+            ) -ErrorAction Stop
+        }
+        # the monitor turned upright: Android's screen is portrait, and locked to
+        # landscape it is then exactly the monitor's shape
+        $long = [Math]::Max($width, $height)
+        $short = [Math]::Min($width, $height)
+        $landscape = $width -ge $height
+        $null = Invoke-DeviceShell -Serial $Serial -CommandArguments @('wm', 'size', "${short}x${long}")
+        if ($Density) { $null = Invoke-DeviceShell -Serial $Serial -CommandArguments @('wm', 'density', "$Density") }
+        Set-PcScreenRotation -Serial $Serial -Rotation $(if ($landscape) { '1' } else { '0' })
+        if ($before.IgnoreOrientation) {
+            # a portrait-only app may not turn the screen back upright
+            $null = Invoke-DeviceShell -Serial $Serial -CommandArguments @('wm', 'set-ignore-orientation-request', 'true')
+        }
+        Wait-Pumped -Milliseconds 900
+        $during = Read-PcScreenPhone -Serial $Serial
+        $expectedDensity = if ($Density) { "$Density" } else { $before.Density }
+        if ($during.Size -ne "$($short)x$long" -or -not $during.DensityRead -or $during.Density -ne $expectedDensity -or $during.AutoRotation -ne '0') {
+            $restored = Restore-PcScreen -Serial $Serial
+            $reason = if ($restored) { 'Original settings restored.' } else { 'Reconnect and use Reset phone screen.' }
+            return [pscustomobject]@{ Ok=$false; Message="Android did not apply the display settings. $reason" }
+        }
     }
-    Wait-Pumped -Milliseconds 900
-
     $arguments = @('-s', $Serial, "--window-title=$($script:pcScreenTitle)",
         "--window-x=$($Monitor.X + 40)", "--window-y=$($Monitor.Y + 40)",
-        "--window-width=$([Math]::Min(1280, $Monitor.Width - 80))", "--window-height=$([Math]::Min(720, $Monitor.Height - 80))",
-        '--fullscreen', '--turn-screen-off', '--stay-awake', '--always-on-top', '--keyboard=uhid',
-        '--video-bit-rate=8M', '--max-fps=60', '--keep-active')
+        "--window-width=$([Math]::Min(1280, $Monitor.Width - 80))", "--window-height=$([Math]::Min(720, $Monitor.Height - 80))")
+    if ($Options['Flags']) { $arguments += $Options['Flags'] }
+    else {
+        $arguments += @('--fullscreen', '--turn-screen-off', '--stay-awake', '--always-on-top', '--keyboard=uhid',
+            '--video-bit-rate=8M', '--max-fps=60', '--keep-active')
+    }
     if ($App) { $arguments += "--start-app=$App" }
     Write-Log ('scrcpy ' + ($arguments -join ' ')) $colorStep
 
     $out = Join-Path $env:TEMP "androiddc-$PID.pc-screen.out"
     $err = Join-Path $env:TEMP "androiddc-$PID.pc-screen.err"
+    $script:pcScreenLogs = @($out, $err)
     $quoted = @($arguments | ForEach-Object { if ("$_" -match '[\s"]') { '"' + ("$_" -replace '"', '\"') + '"' } else { "$_" } }) -join ' '
     try {
         $process = Start-Process -FilePath $script:scrcpyPath -ArgumentList $quoted -PassThru -NoNewWindow `
             -RedirectStandardOutput $out -RedirectStandardError $err
     } catch {
-        $null = Restore-PcScreen -Serial $Serial
+        if ($script:pcScreenPhysical) { $null = Restore-PcScreen -Serial $Serial }
         return [pscustomobject]@{ Ok = $false; Message = 'scrcpy could not be started: ' + $_.Exception.Message }
     }
     $null = $process.Handle
@@ -250,11 +303,11 @@ function Start-PcScreen {
             if (Test-Path -LiteralPath $path) { $said += (Get-Content -LiteralPath $path -Tail 6 -ErrorAction SilentlyContinue) -join ' ' }
         }
         $script:pcScreenProcess = $null
-        $null = Restore-PcScreen -Serial $Serial
+        if ($script:pcScreenPhysical -or $process.ExitCode -eq 0) { $null = Restore-PcScreen -Serial $Serial -Defaults }
         return [pscustomobject]@{ Ok = $false; Message = ('scrcpy closed at once. ' + $said).Trim() }
     }
     $what = if ($App) { "with $App" } else { 'with the home screen' }
-    return [pscustomobject]@{ Ok = $true; Message = "The phone is on screen $($Monitor.Number) as a PC screen, $what. Left Alt+F leaves full screen; closing the window puts the phone back." }
+    return [pscustomobject]@{ Ok = $true; Message = "The phone is on screen $($Monitor.Number) as a PC screen, $what." }
 }
 
 function Update-PcScreen {
@@ -265,12 +318,23 @@ function Update-PcScreen {
     #>
     if (-not $script:pcScreenProcess) { return '' }
     if (Test-PcScreenRunning) { return 'on' }
-    $script:pcScreenProcess = $null
+    if ($script:pcRestoring) { return 'pending' }
+    $script:pcRestoring = $true
     $serial = $script:pcScreenSerial
-    if ($serial) {
-        try { $null = Restore-PcScreen -Serial $serial } catch { }
+    try {
+        if (-not $serial) { return 'ended' }
+        for ($attempt=0; $attempt -lt 3; $attempt++) {
+            if ($attempt) { Wait-Pumped -Milliseconds 220 }
+            try {
+                if (Restore-PcScreen -Serial $serial -Defaults) { return 'ended' }
+            } catch { Write-Log $_.Exception.Message $colorWarn }
+        }
+        Write-Log 'Display restoration unconfirmed. Reconnect and use Reset phone screen.' $colorWarn
+        return 'pending'
+    } finally {
+        $script:pcScreenProcess = $null
+        $script:pcRestoring = $false
     }
-    return 'ended'
 }
 
 function Stop-PcScreen {
@@ -282,8 +346,23 @@ function Stop-PcScreen {
         try { $process.Refresh(); $null = $process.CloseMainWindow() } catch { }
         $watch = [System.Diagnostics.Stopwatch]::StartNew()
         while (-not $process.HasExited -and $watch.ElapsedMilliseconds -lt 4000) { Wait-Pumped -Milliseconds 150 }
-        if (-not $process.HasExited) { try { $process.Kill() } catch { } }
+        if (-not $process.HasExited) { try { $process.Kill(); $null = $process.WaitForExit(2000) } catch { } }
     }
-    $null = Update-PcScreen
-    return $was
+    $status = Update-PcScreen
+    return ($was -and $status -eq 'ended')
+}
+
+function Watch-DisplayWindow {
+    param($Process,[string]$Serial)
+    if (-not $Serial -or $Serial -notmatch '^[a-zA-Z0-9_.:\[\]-]+$') { return }
+    try {
+        $path = Join-Path $PSScriptRoot 'WatchPcScreen.ps1'
+        $watch = Start-Process powershell.exe -WindowStyle Hidden -PassThru -ErrorAction Stop -ArgumentList @(
+            '-NoProfile','-ExecutionPolicy','Bypass','-File',('"{0}"' -f $path),
+            '-WindowId',$Process.Id,'-Serial',$Serial
+        )
+        return $watch
+    } catch {
+        Write-Log "Cannot monitor the window. Use Reset phone screen after closing it. $_" $colorWarn
+    }
 }

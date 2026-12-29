@@ -1,0 +1,30 @@
+<Grid xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+  <DockPanel Margin="0,0,0,12">
+    <Button DockPanel.Dock="Right" x:Name="DevicesRefresh" Content="Refresh"/>
+    <TextBlock Style="{StaticResource H1}" Text="Device manager" VerticalAlignment="Center"/>
+  </DockPanel>
+  <ListView x:Name="DevicesPhones" Grid.Row="1" SelectionMode="Single">
+    <ListView.View><GridView>
+      <GridViewColumn Header="PHONE" Width="165" DisplayMemberBinding="{Binding Name}"/>
+      <GridViewColumn Header="USB" Width="132" DisplayMemberBinding="{Binding Usb}"/>
+      <GridViewColumn Header="WI-FI" Width="165" DisplayMemberBinding="{Binding Tcp}"/>
+      <GridViewColumn Header="PREFERRED" Width="106" DisplayMemberBinding="{Binding Preferred}"/>
+      <GridViewColumn Header="DPI" Width="62" DisplayMemberBinding="{Binding Dpi}"/>
+      <GridViewColumn Header="STATE" Width="120" DisplayMemberBinding="{Binding Status}"/>
+    </GridView></ListView.View>
+  </ListView>
+  <StackPanel Grid.Row="2" Margin="0,12,0,0">
+    <TextBlock x:Name="DevicesHealth" Style="{StaticResource MutedLine}" TextWrapping="Wrap" Margin="0,0,0,8"/>
+    <WrapPanel>
+      <Button x:Name="DevicesSelect" Content="Select" Style="{StaticResource Primary}" Margin="0,0,8,6"/>
+      <Button x:Name="DevicesMirror" Content="Mirror" Margin="0,0,8,6"/>
+      <Button x:Name="DevicesUsb" Content="Prefer USB" Margin="0,0,8,6"/>
+      <Button x:Name="DevicesTcp" Content="Prefer Wi-Fi" Margin="0,0,8,6"/>
+      <Button x:Name="DevicesConnect" Content="Connect via IP" Margin="0,0,8,6"/>
+      <Button x:Name="DevicesRename" Content="Rename" Margin="0,0,8,6"/>
+      <Button x:Name="DevicesFavorite" Content="Favorite" Margin="0,0,8,6"/>
+      <Button x:Name="DevicesRead" Content="Health" Margin="0,0,8,6"/>
+    </WrapPanel>
+  </StackPanel>
+</Grid>

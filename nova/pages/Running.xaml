@@ -60,7 +60,19 @@
         </ListView.ItemContainerStyle>
         <ListView.View>
           <GridView>
-            <GridViewColumn Header="PROCESS" Width="300" DisplayMemberBinding="{Binding Name}"/>
+            <GridViewColumn Width="300">
+              <GridViewColumn.Header>
+                <GridViewColumnHeader Content="PROCESS" Tag="Name"/>
+              </GridViewColumn.Header>
+              <GridViewColumn.CellTemplate>
+                <DataTemplate>
+                  <DockPanel>
+                    <Image Width="20" Height="20" Margin="0,0,7,0" Source="{Binding Icon}"/>
+                    <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                  </DockPanel>
+                </DataTemplate>
+              </GridViewColumn.CellTemplate>
+            </GridViewColumn>
             <GridViewColumn Header="PID" Width="70" DisplayMemberBinding="{Binding Pid}"/>
             <GridViewColumn Header="STATE" Width="100" DisplayMemberBinding="{Binding State}"/>
             <GridViewColumn Header="KIND" Width="90" DisplayMemberBinding="{Binding Kind}"/>

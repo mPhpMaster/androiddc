@@ -84,6 +84,8 @@ if (-not (Get-Command Update-Splash -ErrorAction SilentlyContinue)) {
     function Close-Splash { }
 }
 . (Join-Path $scriptRoot 'lib\Ui.ps1')
+. (Join-Path $script:toolsRoot 'shared\AppIcons.ps1')
+. (Join-Path $scriptRoot 'lib\AppIcons.ps1')
 # starting with Windows and the rules per phone, shared with the classic window;
 # Nova on its own, without the project folder, simply has no Automation page
 $automationScript = Join-Path $script:toolsRoot 'shared\Automation.ps1'
@@ -120,11 +122,21 @@ if ($SettingsFile) { $script:settingsPath = $SettingsFile }
 $script:keepWindowPlace = -not $OffScreen
 
 Update-Splash -Text 'Building the window ...' -Percent 25
+. (Join-Path $scriptRoot 'lib\Experience.ps1')
+. (Join-Path $scriptRoot 'lib\ReleaseManager.ps1')
 Initialize-Ui
+$ui.SideQuick.Add_Click({ Show-QuickLauncher })
+. (Join-Path $scriptRoot 'lib\HeaderShortcuts.ps1')
+. (Join-Path $scriptRoot 'lib\DeviceDensity.ps1')
+. (Join-Path $scriptRoot 'lib\DeviceActions.ps1')
 
 # The pages, in the order the side navigation lists them within each section.
 # A page that is not written yet is simply not there.
-$pageList = @('Overview', 'Screen', 'Mirroring', 'Apps', 'Files', 'Ftp', 'Clipboard', 'Media',
+ . (Join-Path $scriptRoot 'lib\PhoneDirectory.ps1')
+. (Join-Path $scriptRoot 'lib\BackupSchedules.ps1')
+. (Join-Path $scriptRoot 'lib\RuleEvents.ps1')
+. (Join-Path $scriptRoot 'lib\DisplaySessions.ps1')
+$pageList = @('Overview', 'Devices', 'Sessions', 'Screen', 'Mirroring', 'Apps', 'Files', 'Ftp', 'Clipboard', 'Media',
     'Messages', 'Contacts', 'Tethering', 'Radios', 'Tools', 'Running', 'Users', 'Shell', 'Automation', 'Backup')
 $pageCount = $pageList.Count
 $pageNumber = 0
@@ -258,6 +270,7 @@ $script:window.Add_ContentRendered({
     if (-not $opening -and $script:pages.Count -gt 0) { $opening = $script:pages[0] }
     if ($opening) { Show-Page -Page $opening }
     $script:pageSaveReady = $true
+    if (-not $TestScript -and -not $OffScreen) { Invoke-NovaUpdate -Automatic }
 
     if ($TestScript) {
         try {
